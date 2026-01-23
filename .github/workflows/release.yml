@@ -1,0 +1,90 @@
+# Release workflow - publishes to npm using OIDC (trusted publishing)
+# No long-lived npm tokens required!
+#
+# Prerequisites for npm Trusted Publishing (one-time setup):
+# 1. Go to npmjs.com and sign in to your account
+# 2. Go to your package settings (or create the package first)
+# 3. Under "Publishing access" > "Require two-factor authentication"
+# 4. Under "Provenance" click "Configure"
+# 5. Add GitHub Actions as a trusted publisher:
+#    - Owner: your-github-username
+#    - Repository: agents-init
+#    - Workflow: release.yml
+#    - Environment: (leave blank or use "npm" if you set up an environment)
+#
+# Once configured, publishing will use OIDC tokens instead of NPM_TOKEN.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# Concurrency to prevent multiple releases running simultaneously
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write      # Create releases and push tags
+  pull-requests: write # Create version PRs
+  id-token: write      # OIDC token for npm provenance
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    # Environment with protection rules - only repo owner can approve
+    environment: npm-publish
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          # Fetch all history for changelog generation
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "20"
+          cache: "npm"
+          # Configure npm to use npm registry with provenance
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run tests
+        run: npm test
+
+      - name: Validate catalogs
+        run: npm run catalog:lint
+
+      - name: Create Release Pull Request or Publish
+        id: changesets
+        uses: changesets/action@v1
+        with:
+          # Command to run when there are changesets to version
+          version: npm run version
+          # Command to run when publishing - uses provenance for supply chain security
+          publish: npm publish --provenance --access public
+          # Title for the version PR
+          title: "chore: release"
+          # Commit message for version bumps
+          commit: "chore: release"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # NPM_TOKEN is used as fallback if OIDC is not configured
+          # Once npm trusted publishing is set up, this can be removed
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Enable npm provenance
+          NPM_CONFIG_PROVENANCE: true
+
+      - name: Published packages
+        if: steps.changesets.outputs.published == 'true'
+        run: |
+          echo "::notice::Published packages: ${{ steps.changesets.outputs.publishedPackages }}"

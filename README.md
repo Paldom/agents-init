@@ -1,8 +1,6 @@
 # agents-init
 
-[![CI](https://github.com/dpal/agents-init/actions/workflows/ci.yml/badge.svg)](https://github.com/dpal/agents-init/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/agents-init.svg)](https://www.npmjs.com/package/agents-init)
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/dpal/agents-init/badge)](https://securityscorecards.dev/viewer/?uri=github.com/dpal/agents-init)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > Initialize agent docs + skills/MCP/subagents in one shot
@@ -19,6 +17,8 @@
 > If the pace of agent tooling has felt hard to keep up with, you're not alone.
 > "I've never felt this much behind as a programmer." — Andrej Karpathy
 > https://x.com/karpathy/status/2004607146781278521
+
+![Image](https://github.com/user-attachments/assets/cdfc034b-90f8-400f-acec-f6f00a02bed9)
 
 ---
 

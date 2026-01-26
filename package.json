@@ -1,6 +1,6 @@
 {
   "name": "agents-init",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Initialize agent docs + tag-driven skills/MCP/subagents in one shot",
   "type": "module",
   "main": "./dist/index.js",

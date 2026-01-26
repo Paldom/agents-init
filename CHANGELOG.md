@@ -1,5 +1,17 @@
 # agents-init
 
+## 1.0.1
+
+### Patch Changes
+
+- 16f7b06: Add Claude Code plugin marketplace capability
+
+  - Add `.claude-plugin/plugin.json` and `marketplace.json` manifests
+  - Add plugin commands: `/agents-init:analyze`, `/agents-init:run`, `/agents-init:help`
+  - Rename generated command from `/scaffold` to `/agents-init`
+  - Add deprecated `scaffold.md` shim for backwards compatibility
+  - Update all repository URLs to github.com/Paldom/agents-init
+
 ## 1.0.0
 
 ### Major Changes

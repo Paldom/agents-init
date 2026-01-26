@@ -1,5 +1,14 @@
 # agents-init
 
+## 1.0.2
+
+### Patch Changes
+
+- 6b21bae: Fix marketplace owner to match GitHub repository
+
+  - Change marketplace owner from `dpal` to `Paldom` to match the GitHub repo URL
+  - Update installation instructions to use `/plugin marketplace add Paldom/agents-init`
+
 ## 1.0.1
 
 ### Patch Changes

@@ -12,7 +12,7 @@
 - **.mcp.json** - Model Context Protocol server configuration
 - **Subagents** - Specialized AI assistants in `.claude/agents/`
 - **Skills** - Claude Code skills for your stack
-- **/scaffold** - Slash command to regenerate configuration
+- **/agents-init** - Slash command to regenerate configuration
 
 > If the pace of agent tooling has felt hard to keep up with, you're not alone.
 > "I've never felt this much behind as a programmer." — Andrej Karpathy
@@ -30,6 +30,41 @@ npx -y agents-init@latest
 
 # Preview what would be generated (no changes)
 npx -y agents-init@latest --dry-run
+```
+
+---
+
+## Claude Code Plugin
+
+Install agents-init as a Claude Code plugin for easy access via slash commands.
+
+### Installation
+
+```bash
+# Add the marketplace
+/plugin marketplace add dpal/agents-init
+
+# Install the plugin
+/plugin install agents-init
+```
+
+### Usage
+
+| Command | Description |
+|---------|-------------|
+| `/agents-init:analyze` | Preview changes (dry-run) |
+| `/agents-init:run` | Apply changes |
+| `/agents-init:help` | Show usage and examples |
+
+**Note:** Plugin commands are namespaced as `/agents-init:...` (colon separator).
+
+### Alternative: Direct CLI
+
+You can also run agents-init directly without the plugin:
+
+```bash
+npx -y agents-init@latest --dry-run  # Preview
+npx -y agents-init@latest            # Apply
 ```
 
 ---
@@ -183,13 +218,15 @@ MCP server configuration with environment variable placeholders:
 }
 ```
 
-### .claude/commands/scaffold.md
+### .claude/commands/agents-init.md
 
 A slash command to regenerate configuration:
 
 ```
-/scaffold
+/agents-init
 ```
+
+> **Note:** For backwards compatibility, `.claude/commands/scaffold.md` is also generated as a deprecated alias that forwards to `/agents-init`.
 
 ### .claude/agents/*.md
 

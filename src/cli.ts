@@ -227,7 +227,7 @@ async function run(
       console.log(chalk.white("    • .claude/agents/*.md"));
     }
 
-    console.log(chalk.white("    • .claude/commands/scaffold.md"));
+    console.log(chalk.white("    • .claude/commands/agents-init.md"));
 
     if (!cliOptions.noSkills && selections.skills.length > 0) {
       console.log(chalk.gray("  Would install skills:"));
@@ -374,7 +374,7 @@ async function run(
   }
 
   // Step 7: Generate slash command
-  const commandSpinner = ora("Creating /scaffold command...").start();
+  const commandSpinner = ora("Creating /agents-init command...").start();
   try {
     await generateScaffoldCommand({
       root,
@@ -382,7 +382,7 @@ async function run(
       dryRun: false,
       verbose: cliOptions.verbose,
     });
-    commandSpinner.succeed("Created /scaffold slash command");
+    commandSpinner.succeed("Created /agents-init slash command");
   } catch (error) {
     commandSpinner.fail("Failed to create slash command");
     if (cliOptions.verbose) {
@@ -431,7 +431,7 @@ async function run(
   console.log(chalk.yellow("    1. Copy .env.example.mcp to .env and add your API keys"));
   console.log(chalk.white("    2. Review AGENTS.md and customize as needed"));
   console.log(chalk.white("    3. Review .mcp.json and enable servers you need"));
-  console.log(chalk.white("    4. Run /scaffold in Claude Code to update configuration"));
+  console.log(chalk.white("    4. Run /agents-init in Claude Code to update configuration"));
   console.log();
 }
 

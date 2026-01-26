@@ -14,7 +14,7 @@ If you discover a security vulnerability, please report it responsibly:
 
 1. **Do NOT** open a public GitHub issue for security vulnerabilities
 2. Use GitHub's private vulnerability reporting feature (preferred):
-   - Go to the [Security tab](https://github.com/dpal/agents-init/security)
+   - Go to the [Security tab](https://github.com/Paldom/agents-init/security)
    - Click "Report a vulnerability"
    - Provide details about the vulnerability
 3. Or email the maintainer directly (see package.json for author contact)

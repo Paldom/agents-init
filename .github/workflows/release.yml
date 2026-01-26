@@ -78,10 +78,7 @@ jobs:
           commit: "chore: release"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # NPM_TOKEN is used as fallback if OIDC is not configured
-          # Once npm trusted publishing is set up, this can be removed
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          # Enable npm provenance
+          # Using OIDC trusted publishing - no NPM_TOKEN needed
           NPM_CONFIG_PROVENANCE: true
 
       - name: Published packages

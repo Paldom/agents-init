@@ -48,6 +48,6 @@ npx -y agents-init@latest            # Apply
 ## More Information
 
 - [GitHub Repository](https://github.com/Paldom/agents-init)
-- Marketplace: `/plugin marketplace add dpal/agents-init`
+- Marketplace: `/plugin marketplace add Paldom/agents-init`
 - [AGENTS.md Standard](https://agents.md)
 - [Claude Code Documentation](https://code.claude.com/docs)

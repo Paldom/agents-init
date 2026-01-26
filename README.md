@@ -42,7 +42,7 @@ Install agents-init as a Claude Code plugin for easy access via slash commands.
 
 ```bash
 # Add the marketplace
-/plugin marketplace add dpal/agents-init
+/plugin marketplace add Paldom/agents-init
 
 # Install the plugin
 /plugin install agents-init

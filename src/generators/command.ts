@@ -26,7 +26,7 @@ export interface CommandGeneratorResult {
 }
 
 /**
- * Generate the /scaffold slash command
+ * Generate the /agents-init slash command
  */
 export async function generateScaffoldCommand(
   options: CommandGeneratorOptions
@@ -36,7 +36,7 @@ export async function generateScaffoldCommand(
   const log = verbose ? console.log.bind(console) : () => {};
 
   const commandsDir = join(root, ".claude", "commands");
-  const commandPath = join(commandsDir, "scaffold.md");
+  const commandPath = join(commandsDir, "agents-init.md");
   let backupPath: string | undefined;
 
   const commandContent = generateCommandContent();
@@ -51,6 +51,15 @@ export async function generateScaffoldCommand(
 
     safeWriteFile(commandPath, commandContent);
     log(`Wrote ${commandPath}`);
+
+    // Generate deprecated scaffold.md shim for backwards compatibility
+    const deprecatedPath = join(commandsDir, "scaffold.md");
+    const deprecatedContent = generateDeprecatedScaffoldContent();
+    if (existsSync(deprecatedPath) && !force) {
+      backupFile(deprecatedPath);
+    }
+    safeWriteFile(deprecatedPath, deprecatedContent);
+    log(`Wrote ${deprecatedPath} (deprecated alias)`);
   }
 
   return {
@@ -61,7 +70,7 @@ export async function generateScaffoldCommand(
 }
 
 /**
- * Generate the content for the scaffold command
+ * Generate the content for the agents-init command
  */
 function generateCommandContent(): string {
   return `---
@@ -69,7 +78,7 @@ description: "Regenerate AGENTS.md + CLAUDE.md wrapper, plus tag-driven skills/M
 allowed-tools: ["Bash", "Read", "Write", "Edit", "Glob", "Grep"]
 ---
 
-# /scaffold
+# /agents-init
 
 Regenerate or update the AI-ready configuration for this repository using \`agents-init\`.
 
@@ -127,7 +136,43 @@ npx -y agents-init@latest --no-interactive
 
 ---
 
-*Powered by [agents-init](https://github.com/dpal/agents-init)*
+*Powered by [agents-init](https://github.com/Paldom/agents-init)*
+`;
+}
+
+/**
+ * Generate deprecated scaffold.md content that forwards to /agents-init
+ */
+function generateDeprecatedScaffoldContent(): string {
+  return `---
+description: "DEPRECATED: Use /agents-init instead"
+allowed-tools: ["Bash", "Read", "Write", "Edit", "Glob", "Grep"]
+---
+
+# /scaffold (Deprecated)
+
+> **This command has been renamed to \`/agents-init\`.**
+> Please use \`/agents-init\` instead.
+
+This is a compatibility shim. The functionality has moved to the \`/agents-init\` command.
+
+## Quick Migration
+
+Instead of \`/scaffold\`, use:
+
+\`\`\`
+/agents-init
+\`\`\`
+
+Or run the CLI directly:
+
+\`\`\`bash
+npx -y agents-init@latest
+\`\`\`
+
+---
+
+*Powered by [agents-init](https://github.com/Paldom/agents-init)*
 `;
 }
 

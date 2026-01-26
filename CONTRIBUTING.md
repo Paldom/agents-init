@@ -14,7 +14,7 @@ Thank you for your interest in contributing to agents-init! This document provid
 
 ```bash
 # Clone the repository
-git clone https://github.com/dpal/agents-init.git
+git clone https://github.com/Paldom/agents-init.git
 cd agents-init
 
 # Install dependencies

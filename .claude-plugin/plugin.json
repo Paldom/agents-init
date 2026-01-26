@@ -1,0 +1,11 @@
+{
+  "name": "agents-init",
+  "version": "1.0.0",
+  "description": "Run agents-init scaffolding via Claude Code commands",
+  "author": {
+    "name": "dpal"
+  },
+  "repository": "https://github.com/Paldom/agents-init",
+  "homepage": "https://github.com/Paldom/agents-init#readme",
+  "license": "MIT"
+}

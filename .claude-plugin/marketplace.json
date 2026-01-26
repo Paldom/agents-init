@@ -1,0 +1,17 @@
+{
+  "name": "agents-init",
+  "owner": {
+    "name": "dpal"
+  },
+  "plugins": [
+    {
+      "name": "agents-init",
+      "source": "./",
+      "description": "Run agents-init scaffolding via Claude Code commands",
+      "version": "1.0.0",
+      "repository": "https://github.com/Paldom/agents-init",
+      "license": "MIT",
+      "keywords": ["agents", "scaffold", "mcp", "claude-code"]
+    }
+  ]
+}

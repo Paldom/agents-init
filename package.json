@@ -58,17 +58,17 @@
   ],
   "author": "dpal",
   "license": "MIT",
-  "homepage": "https://github.com/dpal/agents-init#readme",
+  "homepage": "https://github.com/Paldom/agents-init#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dpal/agents-init.git"
+    "url": "git+https://github.com/Paldom/agents-init.git"
   },
   "bugs": {
-    "url": "https://github.com/dpal/agents-init/issues"
+    "url": "https://github.com/Paldom/agents-init/issues"
   },
   "funding": {
     "type": "github",
-    "url": "https://github.com/sponsors/dpal"
+    "url": "https://github.com/sponsors/Paldom"
   },
   "engines": {
     "node": ">=18.0.0"

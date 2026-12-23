@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { homedir, tmpdir, platform } from "node:os";
+import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, renameSync, statSync, unlinkSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
+import { homedir, platform } from "node:os";
 import { randomBytes } from "node:crypto";
 
 /**
@@ -12,6 +12,9 @@ export function ensureDir(dirPath: string): void {
   }
 }
 
+/** Backups live here. The folder ignores itself, so a backup is never committed. */
+export const BACKUP_DIR = ".agents-init-backup";
+
 /**
  * Create a backup of a file if it exists
  */
@@ -21,7 +24,10 @@ export function backupFile(filePath: string): string | null {
   }
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const backupPath = `${filePath}.backup.${timestamp}`;
+  const backupDir = join(dirname(filePath), BACKUP_DIR);
+  ensureDir(backupDir);
+  writeFileSync(join(backupDir, ".gitignore"), "*\n");
+  const backupPath = join(backupDir, `${basename(filePath)}.${timestamp}`);
   copyFileSync(filePath, backupPath);
   return backupPath;
 }
@@ -56,8 +62,9 @@ export function atomicWriteFile(filePath: string, content: string): void {
   const tempPath = getTempPath(filePath);
 
   try {
-    // Write to temp file
-    writeFileSync(tempPath, normalizedContent, "utf-8");
+    // Write to temp file, keeping the permissions of the file it replaces
+    const mode = existsSync(filePath) ? statSync(filePath).mode & 0o777 : undefined;
+    writeFileSync(tempPath, normalizedContent, { encoding: "utf-8", mode });
 
     // Atomic rename
     renameSync(tempPath, filePath);
@@ -105,27 +112,21 @@ export function safeWriteFile(
 }
 
 /**
- * Move a file, creating backup of destination if it exists
+ * Write a file this tool owns. A file that is already there stays as it is;
+ * with `force` it is backed up first and then replaced.
  */
-export function moveWithBackup(
-  sourcePath: string,
-  destPath: string
-): { backupPath?: string } {
-  const result: { backupPath?: string } = {};
-
-  ensureDir(dirname(destPath));
-
-  if (existsSync(destPath)) {
-    const backupPath = backupFile(destPath);
-    if (backupPath) {
-      result.backupPath = backupPath;
-    }
+export function writeOwned(
+  filePath: string,
+  content: string,
+  options: { force: boolean; dryRun: boolean }
+): { action: "create" | "replace" | "keep"; backupPath?: string } {
+  if (!existsSync(filePath)) {
+    if (!options.dryRun) safeWriteFile(filePath, content);
+    return { action: "create" };
   }
-
-  const content = readFileSync(sourcePath, "utf-8");
-  writeFileSync(destPath, content, "utf-8");
-
-  return result;
+  if (!options.force) return { action: "keep" };
+  if (options.dryRun) return { action: "replace" };
+  return { action: "replace", ...safeWriteFile(filePath, content, { backup: true }) };
 }
 
 /**
@@ -271,7 +272,8 @@ export async function runCommand(
       env: { ...process.env, ...options.env },
       shell: useShell,
       timeout: options.timeout,
-      // On Windows, we need shell for .cmd/.bat files
+      // No stdin: a child that asks a question must fail instead of hanging
+      stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
 

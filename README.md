@@ -1,473 +1,177 @@
 # agents-init
 
+**One command sets up your repository for AI coding agents: an AGENTS.md, plus the MCP servers, subagents and skills that fit your stack. You see every change before it is made.**
+
+[Quick start](#quick-start) · [Your files](#what-happens-to-your-files) · [Catalog](#what-it-can-install) · [Options](#options) · [Security](#security-and-privacy) · [Limits](#limits)
+
 [![npm version](https://img.shields.io/npm/v/agents-init.svg)](https://www.npmjs.com/package/agents-init)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://github.com/Paldom/agents-init/actions/workflows/ci.yml/badge.svg)](https://github.com/Paldom/agents-init/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> Initialize agent docs + skills/MCP/subagents in one shot
+📂 **your repository** → 🔎 **detects the stack** → 📋 **shows a plan** → ✅ **AGENTS.md · .mcp.json · subagents · skills**
 
-`agents-init` is a CLI tool that bootstraps your repository for AI-assisted development. It analyzes your codebase, detects technologies, and automatically configures:
+For developers who use Claude Code and do not want to look up, vet and wire each piece by hand for every project. AGENTS.md is an open format, so [other agents](https://agents.md) read it too.
 
-- **AGENTS.md** - Vendor-neutral guidance for AI coding assistants
-- **CLAUDE.md** - Claude Code configuration that sources AGENTS.md
-- **.mcp.json** - Model Context Protocol server configuration
-- **Subagents** - Specialized AI assistants in `.claude/agents/`
-- **Skills** - Claude Code skills for your stack
-- **/agents-init** - Slash command to regenerate configuration
+## What you get
 
-> If the pace of agent tooling has felt hard to keep up with, you're not alone.
-> "I've never felt this much behind as a programmer." — Andrej Karpathy
-> https://x.com/karpathy/status/2004607146781278521
+- 🧭 **Agents that know your project.** AGENTS.md holds your stack, structure and the commands that really exist. CLAUDE.md imports it.
+- 🔌 **MCP servers for what you use.** Stripe in `package.json` means the Stripe server. No Stripe, no Stripe server.
+- 📌 **Nothing floating.** Packages have exact versions, skills and subagents a fixed commit. No registry search, no guessed names.
+- 🛟 **Your files stay yours.** Existing files are kept or extended, never replaced without `--force` and a backup.
+- 🔑 **No secrets in git.** Configuration gets names such as `${GITHUB_PERSONAL_ACCESS_TOKEN}`, never values.
 
-![Image](https://github.com/user-attachments/assets/cdfc034b-90f8-400f-acec-f6f00a02bed9)
+## Quick start
 
----
-
-## Quick Start
+You need Node.js 22.20 or newer. In your repository:
 
 ```bash
-# One-shot: analyze repo and apply all changes
-npx -y agents-init@latest
-
-# Preview what would be generated (no changes)
-npx -y agents-init@latest --dry-run
+npx agents-init@latest --dry-run   # look first, writes nothing
+npx agents-init@latest             # shows the plan, then asks
 ```
 
----
+This is what a Next.js shop with Prisma, Stripe and Playwright gets (lists shortened):
 
-## Claude Code Plugin
+```text
+Detected: javascript, typescript, next, react, tailwind
 
-Install agents-init as a Claude Code plugin for easy access via slash commands.
+MCP servers:
+  github          https://api.githubcopilot.com/mcp/
+  stripe          https://mcp.stripe.com
+  playwright      npx -y @playwright/mcp@0.0.88
 
-### Installation
+Changes:
+  create  AGENTS.md
+  update  CLAUDE.md  adds @AGENTS.md at the top, keeps the rest
+  create  .mcp.json  github, stripe, playwright
+  create  .env.example.mcp  GITHUB_PERSONAL_ACCESS_TOKEN
+  create  .claude/agents/nextjs-developer.md
+  create  .claude/agents/payment-integration.md
+  install .claude/skills/nextjs-best-practices
+  install .claude/skills/prisma-expert
+  ...
+```
 
-```bash
-# Add the marketplace
+Then:
+
+1. Read the diff and commit what you like.
+2. Export the variables listed in `.env.example.mcp` in the shell that starts Claude Code. It does not read `.env`.
+3. Start `claude`, approve the MCP servers you want, and sign in to them with `/mcp`.
+
+### As a Claude Code plugin
+
+```text
 /plugin marketplace add Paldom/agents-init
-
-# Install the plugin
-/plugin install agents-init
+/plugin install agents-init@agents-init
 ```
 
-### Usage
+| Command | What it does |
+|---------|--------------|
+| `/agents-init:analyze` | Preview, writes nothing |
+| `/agents-init:run` | Preview, ask, then apply |
+| `/agents-init:help` | Overview |
 
-| Command | Description |
-|---------|-------------|
-| `/agents-init:analyze` | Preview changes (dry-run) |
-| `/agents-init:run` | Apply changes |
-| `/agents-init:help` | Show usage and examples |
+## What happens to your files
 
-**Note:** Plugin commands are namespaced as `/agents-init:...` (colon separator).
+| File | It is missing | It exists | With `--force` |
+|------|---------------|-----------|----------------|
+| `AGENTS.md` | created | kept | backed up, replaced |
+| `CLAUDE.md` | created, imports AGENTS.md | gets an `@AGENTS.md` line if it has none | same |
+| `.mcp.json` | created | new servers added, the rest kept | servers of the same name replaced, after a backup |
+| `.env.example.mcp` | created if a server needs a variable | missing names added | same |
+| `.claude/agents/*.md` | created | kept | backed up, replaced |
+| `.claude/skills/*` | installed | kept | kept |
+| `.claude/commands/agents-init.md` | created | kept | backed up, replaced |
 
-### Alternative: Direct CLI
+A backup goes to an `.agents-init-backup/` folder next to the file, which git ignores. A `.mcp.json` that is not valid JSON is reported and left alone. The skills CLI also writes `skills-lock.json`.
 
-You can also run agents-init directly without the plugin:
+## What it can install
+
+An entry is only picked when your repository shows that it needs it: a dependency, a config file, a language, a CI workflow. At most 8 MCP servers, 10 subagents and 8 skills are added.
+
+### MCP servers
+
+| Area | Servers |
+|------|---------|
+| Code hosting and CI | `github`, `gitlab`, `circleci` |
+| Databases and backends | `supabase`, `neon`, `planetscale`, `mongodb`, `firebase`, `convex`, `appwrite`, `pinecone` |
+| Hosting and infrastructure | `vercel`, `netlify`, `cloudflare`, `aws-knowledge`, `azure`, `digitalocean`, `render`, `railway`, `terraform`, `pulumi` |
+| Monitoring | `sentry`, `grafana`, `newrelic` |
+| Testing | `playwright` |
+| Auth, content and commerce | `clerk`, `sanity`, `contentful`, `stripe`, `shopify`, `medusa` |
+| AI libraries | `openai-docs`, `langchain-docs`, `context7` |
+
+All of them are run or published by the vendor. Supabase, Neon and MongoDB are set to read-only. The [catalog](src/catalog/mcp.ts) links the vendor page of each one.
+
+Tools that a repository cannot show, such as Linear, Notion or Figma, are not in the list. Add them yourself:
 
 ```bash
-npx -y agents-init@latest --dry-run  # Preview
-npx -y agents-init@latest            # Apply
+claude mcp add --transport http linear https://mcp.linear.app/mcp
 ```
 
----
+### Subagents
 
-## Features
+Definitions for languages, frameworks, infrastructure, quality, data and AI from [VoltAgent's collection](https://github.com/VoltAgent/awesome-claude-code-subagents) (MIT), downloaded from one pinned commit. [Full list](src/catalog/subagents.ts).
 
-### Tag-Based Selection
+### Skills
 
-The tool uses a comprehensive tag taxonomy to match your project with relevant:
+Skills for the same areas from [agentic-awesome-skills](https://github.com/sickn33/agentic-awesome-skills), a community collection, installed from one pinned commit with the [skills CLI](https://skills.sh). [Full list](src/catalog/skills.ts).
 
-- **Skills** - Claude Code skills packages
-- **MCP Servers** - External tool integrations
-- **Subagents** - Specialized AI assistants
-
-All selections use the same tag overlap scoring algorithm, ensuring consistency.
-
-### Intelligent Detection
-
-Automatically detects:
-
-- Languages (TypeScript, Python, Go, Rust, etc.)
-- Frameworks (Next.js, React, Vue, Django, FastAPI, etc.)
-- Databases (PostgreSQL, MongoDB, Redis, Prisma, Drizzle, etc.)
-- Platforms (Vercel, Cloudflare, AWS, etc.)
-- Testing frameworks (Jest, Vitest, Playwright, Cypress, etc.)
-- CI/CD pipelines (GitHub Actions, GitLab CI, etc.)
-
----
-
-## CLI Usage
+## Options
 
 ```bash
-agents-init [root] [options]
+npx agents-init@latest [folder] [options]
 ```
 
-### Options
+| Flag | Effect |
+|------|--------|
+| `--dry-run` | Show what would change, write nothing |
+| `--no-interactive` | Apply without asking, for CI |
+| `--no-claude` | Do not call the Claude CLI, use templates only |
+| `--no-agents-md` | Leave out AGENTS.md and CLAUDE.md |
+| `--no-mcp` | Leave out `.mcp.json` |
+| `--no-subagents` | Leave out subagents |
+| `--no-skills` | Leave out skills |
+| `--force` | Back up and replace files that already exist |
+| `--telemetry` | Allow telemetry of the skills CLI, which is off by default |
+| `-v, --verbose` | Show what is detected and why a step fell back |
 
-| Flag | Description |
-|------|-------------|
-| `--dry-run` | Preview changes without writing anything |
-| `--no-interactive` | Non-interactive mode (for CI/CD) |
-| `--no-claude` | Skip Claude-powered generation, use templates only |
-| `--no-agents-md` | Skip AGENTS.md generation |
-| `--no-skills` | Skip skills installation |
-| `--no-mcp` | Skip MCP configuration |
-| `--no-subagents` | Skip subagent installation |
-| `--force` | Overwrite existing files (backups created by default) |
-| `--catalog <path>` | Path to custom catalog file |
-| `--telemetry` | Allow skills CLI telemetry (off by default) |
-| `-v, --verbose` | Verbose logging |
+The question is only asked in a terminal. In a script or CI job the changes are applied directly. The exit code is 1 when a step failed.
 
-### Examples
+**With or without Claude.** If the `claude` CLI is installed, it helps to detect technologies and writes AGENTS.md after reading your repository. That uses your own login and plan. Without it, or with `--no-claude`, AGENTS.md comes from a template: correct, but shorter.
 
-```bash
-# One-shot: analyze and apply all changes
-npx -y agents-init@latest
+## Security and privacy
 
-# Preview changes (dry run)
-npx -y agents-init@latest --dry-run
+- **Reads** file names, `package.json`, `.gitignore` and the files it extends. Files such as `.env`, private keys, credentials and Terraform state are left out. With the Claude CLI, Claude also reads your repository, with read-only tools.
+- **Runs** no code from your repository.
+- **Checks its catalog.** `npm run catalog:live` looks up every package, file and endpoint each week and before each release.
+- **A pin is not an audit.** Skills and subagents are instructions that your agent follows with your permissions. Read them before you commit them.
 
-# CI/CD friendly (non-interactive)
-npx -y agents-init@latest --no-interactive
+Details and how to report a problem: [SECURITY.md](SECURITY.md).
 
-# Only generate docs, skip skills and MCP
-npx -y agents-init@latest --no-skills --no-mcp
+## Limits
 
-# Use deterministic templates (no Claude CLI needed)
-npx -y agents-init@latest --no-claude
+- Detection is best for JavaScript and TypeScript. For Python, Go, Rust and others it sees the language and a few frameworks; the Claude CLI finds more.
+- MCP servers, subagents and skills are written for Claude Code. Other agents only use AGENTS.md.
+- Tested on Linux and macOS. Windows is not tested; use WSL.
+- If all you want is a CLAUDE.md, `/init` in Claude Code is enough.
 
-# Verbose output
-npx -y agents-init@latest --verbose
-```
-
----
-
-## Programmatic API
+## Use it from code
 
 ```typescript
-import { agentsInit } from 'agents-init';
+import { agentsInit, createPlan, applyPlan } from "agents-init";
 
-// One-shot: analyze and apply
-const result = await agentsInit({
-  root: '/path/to/repo',
-  maxSkills: 5,
-  maxMcp: 5,
-  maxSubagents: 8,
-});
+const preview = await agentsInit({ root: "/path/to/repo", dryRun: true });
+console.log(preview.changes); // [{ action: "create", target: "AGENTS.md" }, ...]
 
-console.log(result.tags);       // Detected tags
-console.log(result.selections); // Selected skills, MCP, subagents
-console.log(result.files);      // Generated file paths
-
-// Preview only (no changes)
-const preview = await agentsInit({
-  root: '/path/to/repo',
-  dryRun: true,
-});
+// Or look at the plan and decide
+const plan = await createPlan({ root: "/path/to/repo", noSkills: true, maxMcp: 3 });
+if (plan.selections.mcp.length > 0) await applyPlan(plan);
 ```
-
-### Analysis Only
-
-```typescript
-import { analyzeRepository } from 'agents-init';
-
-const { profile, tags, selections, explanation } = await analyzeRepository(
-  '/path/to/repo'
-);
-
-console.log(explanation); // Human-readable selection summary
-```
-
----
-
-## What Gets Created
-
-### AGENTS.md
-
-A comprehensive guide for AI assistants including:
-
-- Project overview and tech stack
-- Directory structure
-- Development guidelines
-- Testing information
-- Common commands
-- Environment variables
-- MCP server notes
-
-### CLAUDE.md
-
-A minimal file that sources AGENTS.md:
-
-```md
-@AGENTS.md
-```
-
-### .mcp.json
-
-MCP server configuration with environment variable placeholders:
-
-```json
-{
-  "mcpServers": {
-    "github": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github"],
-      "env": {
-        "GITHUB_TOKEN": "${GITHUB_TOKEN}"
-      }
-    }
-  }
-}
-```
-
-### .claude/commands/agents-init.md
-
-A slash command to regenerate configuration:
-
-```
-/agents-init
-```
-
-> **Note:** For backwards compatibility, `.claude/commands/scaffold.md` is also generated as a deprecated alias that forwards to `/agents-init`.
-
-### .claude/agents/*.md
-
-Specialized subagents for your stack, e.g.:
-
-- `frontend-developer.md`
-- `backend-developer.md`
-- `database-expert.md`
-- `qa-engineer.md`
-
----
-
-## Tag Taxonomy
-
-The tool uses a comprehensive tag taxonomy covering:
-
-- **Languages**: JavaScript, TypeScript, Python, Go, Rust, Java, etc.
-- **Frontend**: React, Next.js, Vue, Nuxt, Svelte, Angular, etc.
-- **Backend**: Express, Fastify, NestJS, Django, FastAPI, etc.
-- **Databases**: PostgreSQL, MySQL, MongoDB, Redis, Prisma, Drizzle, etc.
-- **Platforms**: Vercel, Cloudflare, AWS, GCP, Azure, etc.
-- **DevOps**: Docker, Kubernetes, Terraform, GitHub Actions, etc.
-- **Testing**: Jest, Vitest, Playwright, Cypress, etc.
-- **Roles**: Frontend Developer, Backend Developer, DevOps Engineer, etc.
-
-See [src/tags.ts](./src/tags.ts) for the complete list.
-
----
-
-## Skills & MCP
-
-### Skills (from skills.sh)
-
-`agents-init` recommends Skills based on tags and can optionally install them.
-
-```bash
-npx skills add sickn33/antigravity-awesome-skills --skill "typescript-expert"
-```
-
-The catalog includes **201 skills** from [antigravity-awesome-skills](https://github.com/sickn33/antigravity-awesome-skills):
-
-| Category                    | Count |
-|-----------------------------|-------|
-| Architecture & Full-Stack   | 9     |
-| Backend Development         | 8     |
-| Frontend Development        | 7     |
-| React & Next.js             | 6     |
-| TypeScript & JavaScript     | 3     |
-| UI / Design Systems         | 10    |
-| Database & Data             | 5     |
-| Authentication & BaaS       | 3     |
-| Testing & QA                | 9     |
-| Code Quality & Standards    | 5     |
-| DevOps & Infrastructure     | 13    |
-| Git & Version Control       | 4     |
-| Security & Compliance       | 32    |
-| AI / LLM / Agents           | 32    |
-| RAG & LLM Frameworks        | 5     |
-| Voice & Realtime AI         | 3     |
-| API Design & Integration    | 5     |
-| E-commerce & Payments       | 5     |
-| Documentation & Planning    | 15    |
-| Marketing & Growth          | 20    |
-| CRO & User Experience       | 8     |
-| Email & Communications      | 5     |
-| Bots & Realtime             | 6     |
-| CRM & Business Integrations | 3     |
-| Performance & Optimization  | 2     |
-| Game Development            | 1     |
-| i18n / Localization         | 1     |
-
-Docs: [skills.sh/docs](https://skills.sh/docs)
-
-### MCP Servers (from the MCP Registry)
-
-`agents-init` recommends MCP servers from the official registry and writes them into `.mcp.json` with env var placeholders for secrets.
-
-| Category | Servers |
-|----------|---------|
-| Cloud Platforms | azure, digitalocean, fly, render, railway, heroku, netlify |
-| Web/Search | brave-search, fetch, firecrawl |
-| Design | figma |
-| Communication | gmail, google-calendar, jira |
-| Version Control | git |
-| Observability | grafana, prometheus, opentelemetry, newrelic |
-| Documentation | context7, markitdown |
-| DevOps/IaC | ansible, pulumi, circleci, github-actions, gitlab-ci |
-| AI/LLM | anthropic, langchain, llamaindex, chromadb |
-| Databases | dynamodb, cassandra, convex, appwrite, xata |
-| ORMs | prisma, drizzle, sequelize, typeorm, knex, kysely, sqlalchemy |
-| Testing | cypress, jest, vitest, pytest, selenium, testing-library, msw |
-| Auth | nextauth, lucia, better-auth, passport |
-| CMS | strapi, payload, keystonejs |
-| E-commerce | shopify, medusa |
-| Real-time | kafka, rabbitmq, nats, pusher, socket-io |
-| API Protocols | graphql, grpc, trpc, openapi |
-| Docs Tools | docusaurus, nextra, vitepress |
-
-- Registry: [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io/)
-- Claude Code MCP docs: [code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp)
-
-### Subagents (from VoltAgent)
-
-Subagents are sourced from [VoltAgent's collection](https://github.com/VoltAgent/awesome-claude-code-subagents).
-
-The catalog includes **115 subagents** across 10 plugins:
-
-| Plugin             | Count |
-|--------------------|-------|
-| voltagent-core-dev | 11    |
-| voltagent-lang     | 26    |
-| voltagent-infra    | 14    |
-| voltagent-qa-sec   | 14    |
-| voltagent-data-ai  | 12    |
-| voltagent-dev-exp  | 13    |
-| voltagent-domains  | 12    |
-| voltagent-biz      | 10    |
-| voltagent-meta     | 11    |
-| voltagent-research | 6     |
-
----
-
-## Requirements
-
-- Node.js 18+ (LTS versions recommended)
-- Git (for repository analysis)
-- [Claude Code CLI](https://claude.ai/code) (optional, for enhanced generation)
-
-### Compatibility
-
-| Platform | Status |
-|----------|--------|
-| Linux | ✅ Fully supported |
-| macOS | ✅ Fully supported |
-| Windows | ✅ Fully supported |
-
----
-
-## Security & Privacy
-
-### What Files Are Read
-
-- `package.json`, `tsconfig.json`, and other config files
-- Source files (by extension) for language detection
-- `.gitignore` for respecting ignored files
-
-### What Files Are Never Read
-
-The tool **automatically excludes** files that may contain secrets:
-
-- `.env`, `.env.*`, `.envrc`
-- `*.pem`, `*.key`, `id_rsa`, SSH keys
-- `credentials.json`, `service-account*.json`
-- `*.tfstate`, `*.tfvars` (Terraform state)
-- `secrets.yaml`, `vault.yaml`
-- Database files (`*.sqlite`, `*.db`)
-
-### Supply Chain Security
-
-- All GitHub Actions pinned to full commit SHAs
-- npm packages published with [provenance attestations](https://docs.npmjs.com/generating-provenance-statements)
-- [OpenSSF Scorecard](https://securityscorecards.dev/) monitoring enabled
-- Minimal runtime dependencies (9 total)
-
----
-
-## Development
-
-```bash
-# Install dependencies
-npm install
-
-# Build
-npm run build
-
-# Run locally
-node dist/cli.js --dry-run
-
-# Type check
-npm run typecheck
-
-# Run tests
-npm test
-
-# Lint
-npm run lint
-
-# Validate catalogs
-npm run catalog:lint
-```
-
----
-
-## Release Process
-
-This project uses [Changesets](https://github.com/changesets/changesets) for versioning and publishing.
-
-### For Contributors
-
-When making a change that should be released:
-
-```bash
-npm run changeset
-```
-
-This creates a changeset file describing your change. Commit it with your PR.
-
-### Automated Releases
-
-1. Changesets accumulate on `main`
-2. A "Release" PR is automatically created/updated
-3. Merging the Release PR triggers:
-   - Version bump in `package.json`
-   - `CHANGELOG.md` update
-   - npm publish with [provenance](https://docs.npmjs.com/generating-provenance-statements)
-   - GitHub release creation
-
-### Publishing Security
-
-- Uses npm Trusted Publishing (OIDC) - no long-lived tokens
-- Provenance attestations link packages to source commits
-- All builds are reproducible from source
-
----
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
-
----
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the setup and what a new catalog entry needs. Releases go to npm from GitHub Actions with trusted publishing and [provenance](https://docs.npmjs.com/generating-provenance-statements).
 
 ## License
 
-MIT
-
----
-
-## Links
-
-- [AGENTS.md Standard](https://agents.md)
-- [Claude Code Documentation](https://code.claude.com/docs)
-- [MCP Registry](https://registry.modelcontextprotocol.io)
-- [Skills CLI](https://skills.sh)
-- [VoltAgent Subagents](https://github.com/VoltAgent/awesome-claude-code-subagents)
+[MIT](LICENSE)

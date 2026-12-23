@@ -33,13 +33,16 @@ describe("selector", () => {
   ): SkillCatalogEntry => ({
     id,
     repo,
+    ref: "0".repeat(40),
     skill: id,
     tags,
   });
 
   const createMcp = (key: string, tags: Tag[]): McpCatalogEntry => ({
     key,
-    registrySearch: key,
+    server: { type: "http", url: `https://${key}.example/mcp` },
+    docs: `https://${key}.example`,
+    notes: key,
     tags,
   });
 

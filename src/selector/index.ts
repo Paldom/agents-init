@@ -1,6 +1,5 @@
 import type {
   TaggingResult,
-  TagWithConfidence,
   SkillCatalogEntry,
   McpCatalogEntry,
   SubagentCatalogEntry,
@@ -64,6 +63,13 @@ export function selectItems(options: SelectionOptions): SelectedItems {
     let score = 0;
     const matchedTags: Tag[] = [];
 
+    // tags[0] says what the entry is for. Without it, a match on "backend" or
+    // "typescript" alone would pick a MongoDB server for a repo without MongoDB.
+    const requiredTag = entry.tags[0];
+    if (!tagConfidence.has(requiredTag) && !roleSet.has(requiredTag)) {
+      return { entry, score, matchedTags };
+    }
+
     for (const tag of entry.tags) {
       const confidence = tagConfidence.get(tag);
       if (confidence !== undefined) {
@@ -93,13 +99,13 @@ export function selectItems(options: SelectionOptions): SelectedItems {
   // Score all entries
   const scoredSkills = catalog.skills
     .map(scoreEntry)
-    .filter((r) => r.score >= minScore)
+    .filter((r) => r.matchedTags.length > 0 && r.score >= minScore)
     .sort((a, b) => b.score - a.score)
     .slice(0, maxSkills);
 
   const scoredMcp = catalog.mcp
     .map(scoreEntry)
-    .filter((r) => r.score >= minScore)
+    .filter((r) => r.matchedTags.length > 0 && r.score >= minScore)
     .sort((a, b) => b.score - a.score)
     .slice(0, maxMcp);
 
@@ -116,7 +122,7 @@ export function selectItems(options: SelectionOptions): SelectedItems {
 
       return result;
     })
-    .filter((r) => r.score >= minScore)
+    .filter((r) => r.matchedTags.length > 0 && r.score >= minScore)
     .sort((a, b) => b.score - a.score)
     .slice(0, maxSubagents);
 

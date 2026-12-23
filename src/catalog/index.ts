@@ -17,8 +17,6 @@ export {
   getSubagentsCatalog,
   findSubagentByName,
   findSubagentsByTag,
-  findSubagentsByPlugin,
-  getPluginNames,
   getRoleSubagents,
 } from "./subagents.js";
 

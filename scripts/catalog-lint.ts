@@ -7,9 +7,10 @@
  * 2. No duplicate IDs/keys/names within each catalog
  * 3. Required fields are present
  * 4. No invalid characters in identifiers
+ * 5. Everything that gets downloaded or executed is pinned
  */
 
-import { TAGS, type Tag, isValidTag } from "../src/tags.js";
+import { TAGS, isValidTag } from "../src/tags.js";
 import { SKILLS_CATALOG_SEED } from "../src/catalog/skills.js";
 import { MCP_CATALOG_SEED } from "../src/catalog/mcp.js";
 import { SUBAGENTS_CATALOG_SEED } from "../src/catalog/subagents.js";
@@ -26,6 +27,14 @@ const errors: LintError[] = [];
 function addError(catalog: string, entry: string, field: string, message: string): void {
   errors.push({ catalog, entry, field, message });
 }
+
+const COMMIT = /^[0-9a-f]{40}$/;
+
+// Where in the arguments each launcher names what it runs, and what a pin looks like
+const PINNED: Record<string, RegExp> = {
+  npx: /^-y (@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+( |$)/,
+  docker: /^run .*[\w./-]+:\d+\.\d+\.\d+$/,
+};
 
 // Validate identifier format (alphanumeric, hyphens, underscores)
 // Basic identifier: alphanumeric with hyphens/underscores
@@ -63,9 +72,12 @@ for (const skill of SKILLS_CATALOG_SEED) {
     skillIds.add(skill.id);
   }
 
-  // Check repo exists
+  // Check repo exists and is pinned
   if (!skill.repo) {
     addError("skills", skill.id || "(unknown)", "repo", "Missing required field: repo");
+  }
+  if (!COMMIT.test(skill.ref)) {
+    addError("skills", skill.id || "(unknown)", "ref", "Must be a full commit SHA");
   }
 
   // Validate tags
@@ -98,9 +110,24 @@ for (const mcp of MCP_CATALOG_SEED) {
     mcpKeys.add(mcp.key);
   }
 
-  // Check registrySearch exists
-  if (!mcp.registrySearch) {
-    addError("mcp", mcp.key || "(unknown)", "registrySearch", "Missing required field: registrySearch");
+  // Check the server is a hosted HTTPS endpoint or a pinned package
+  const { server } = mcp;
+  if ("url" in server) {
+    if (server.type !== "http" || !server.url.startsWith("https://")) {
+      addError("mcp", mcp.key, "server", "Hosted servers need type http and an https:// URL");
+    }
+  } else if (!PINNED[server.command]?.test((server.args ?? []).join(" "))) {
+    addError("mcp", mcp.key, "server", "Must be started by npx or docker with an exact version");
+  }
+  const literals = [
+    ...Object.values(("env" in server && server.env) || {}),
+    ...Object.values(("headers" in server && server.headers) || {}),
+  ].filter((value) => value !== "true" && !/\$\{[A-Z0-9_]+(:-\w+)?\}/.test(value));
+  if (literals.length > 0) {
+    addError("mcp", mcp.key, "server", "Environment values and headers must be ${NAME} references");
+  }
+  if (!mcp.docs.startsWith("https://")) {
+    addError("mcp", mcp.key, "docs", "Missing the vendor page for this server");
   }
 
   // Validate tags
@@ -133,25 +160,9 @@ for (const subagent of SUBAGENTS_CATALOG_SEED) {
     subagentNames.add(subagent.name);
   }
 
-  // Check source exists and has valid type
-  if (!subagent.source) {
-    addError("subagents", subagent.name || "(unknown)", "source", "Missing required field: source");
-  } else {
-    const validTypes = ["plugin", "github", "inline"];
-    if (!validTypes.includes(subagent.source.type)) {
-      addError("subagents", subagent.name || "(unknown)", "source.type", `Invalid source type: ${subagent.source.type}`);
-    }
-
-    // Type-specific validation
-    if (subagent.source.type === "plugin" && !subagent.source.pluginName) {
-      addError("subagents", subagent.name || "(unknown)", "source.pluginName", "Plugin source requires pluginName");
-    }
-    if (subagent.source.type === "github" && (!subagent.source.repo || !subagent.source.path)) {
-      addError("subagents", subagent.name || "(unknown)", "source.repo/path", "GitHub source requires repo and path");
-    }
-    if (subagent.source.type === "inline" && !subagent.source.content) {
-      addError("subagents", subagent.name || "(unknown)", "source.content", "Inline source requires content");
-    }
+  // Check the source is pinned
+  if (subagent.source.type === "github" && !COMMIT.test(subagent.source.ref)) {
+    addError("subagents", subagent.name || "(unknown)", "source.ref", "Must be a full commit SHA");
   }
 
   // Validate tags

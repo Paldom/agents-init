@@ -1,7 +1,7 @@
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, basename, extname, relative } from "node:path";
 import ignore, { type Ignore } from "ignore";
-import type { RepoProfile, McpConfig } from "../types.js";
+import type { RepoProfile } from "../types.js";
 import { parseJsonSafe } from "../utils.js";
 
 /**
@@ -66,7 +66,7 @@ export async function analyzeRepo(options: AnalyzerOptions): Promise<RepoProfile
   log(`Frameworks: ${frameworkHints.join(", ") || "none"}`);
 
   // Detect databases/ORMs
-  const databaseHints = detectDatabases(dependencies, devDependencies, configFiles, files);
+  const databaseHints = detectDatabases(dependencies, devDependencies, configFiles);
   log(`Databases: ${databaseHints.join(", ") || "none"}`);
 
   // Detect platforms
@@ -88,12 +88,6 @@ export async function analyzeRepo(options: AnalyzerOptions): Promise<RepoProfile
   // Analyze directory structure
   const directoryStructure = analyzeDirectoryStructure(root, files, packageJson);
 
-  // Read existing docs
-  const existingDocs = readExistingDocs(root);
-
-  // Read existing MCP config
-  const existingMcpConfig = readExistingMcpConfig(root);
-
   return {
     packageManagers,
     languages,
@@ -107,8 +101,7 @@ export async function analyzeRepo(options: AnalyzerOptions): Promise<RepoProfile
     testingHints,
     directoryStructure,
     files,
-    existingDocs,
-    existingMcpConfig,
+    scripts: packageJson ? Object.keys(packageJson.scripts ?? {}) : undefined,
   };
 }
 
@@ -533,8 +526,7 @@ function detectFrameworks(
 function detectDatabases(
   deps: string[],
   devDeps: string[],
-  configFiles: string[],
-  files: string[]
+  configFiles: string[]
 ): string[] {
   const all = [...deps, ...devDeps];
   const hints: string[] = [];
@@ -771,45 +763,4 @@ function analyzeDirectoryStructure(
     hasApps,
     hasPackages,
   };
-}
-
-/**
- * Read existing CLAUDE.md or AGENTS.md
- */
-function readExistingDocs(root: string): string | undefined {
-  const claudeMdPath = join(root, "CLAUDE.md");
-  const agentsMdPath = join(root, "AGENTS.md");
-
-  if (existsSync(agentsMdPath)) {
-    try {
-      return readFileSync(agentsMdPath, "utf-8");
-    } catch {
-      // Ignore
-    }
-  }
-
-  if (existsSync(claudeMdPath)) {
-    try {
-      return readFileSync(claudeMdPath, "utf-8");
-    } catch {
-      // Ignore
-    }
-  }
-
-  return undefined;
-}
-
-/**
- * Read existing .mcp.json
- */
-function readExistingMcpConfig(root: string): McpConfig | undefined {
-  const mcpPath = join(root, ".mcp.json");
-  if (!existsSync(mcpPath)) return undefined;
-
-  try {
-    const content = readFileSync(mcpPath, "utf-8");
-    return parseJsonSafe<McpConfig>(content) ?? undefined;
-  } catch {
-    return undefined;
-  }
 }

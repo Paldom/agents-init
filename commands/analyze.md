@@ -1,35 +1,24 @@
 ---
-description: "Preview agents-init changes without applying them"
+description: "Preview what agents-init would change, without writing anything"
 ---
 
-# Analyze Repository with agents-init
+# Preview agents-init
 
-Run agents-init in dry-run mode to preview what would be generated.
+1. Go to the repository root (`git rev-parse --show-toplevel`, or the current directory).
 
-## Steps
+2. Run the preview:
 
-1. **Determine repository root** using `git rev-parse --show-toplevel` (fallback to current directory)
-
-2. **Show current status:**
-   - Run `pwd` to show working directory
-   - Run `git status --porcelain` to check for uncommitted changes (warn if dirty but continue)
-
-3. **Run dry-run analysis:**
    ```bash
    npx -y agents-init@latest --dry-run $ARGUMENTS
    ```
 
-4. **Summarize the results:**
-   - List files that would be created/updated
-   - Highlight key artifacts: `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `.claude/commands/agents-init.md`
-   - Note any MCP servers or subagents that would be configured
+   It writes no files. If the `claude` CLI is on PATH, it makes one short call to
+   detect technologies; `--no-claude` skips that.
 
-5. **Next steps:**
-   - If the user is happy with the preview, recommend running `/agents-init:run` to apply changes
-   - Do NOT automatically apply changes
+3. Summarize the output:
+   - files it would create or update, and existing files it would keep
+   - every MCP server with its URL or package
+   - the subagents and skills it would install
 
-## Notes
-
-- This is a safe, read-only operation
-- No files will be modified
-- A report file is written to `.claude/agents-init.report.json`
+4. Do not apply anything. If the user is happy with the preview, point them to
+   `/agents-init:run`.

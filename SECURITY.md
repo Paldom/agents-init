@@ -2,11 +2,7 @@
 
 ## Supported Versions
 
-We release patches for security vulnerabilities in the latest minor version.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+Only the latest version on npm gets security fixes.
 
 ## Reporting a Vulnerability
 
@@ -17,7 +13,6 @@ If you discover a security vulnerability, please report it responsibly:
    - Go to the [Security tab](https://github.com/Paldom/agents-init/security)
    - Click "Report a vulnerability"
    - Provide details about the vulnerability
-3. Or email the maintainer directly (see package.json for author contact)
 
 ### What to Include
 
@@ -32,35 +27,33 @@ If you discover a security vulnerability, please report it responsibly:
 - We'll provide an estimated timeline for a fix within 7 days
 - We'll notify you when the vulnerability is fixed
 
-## Security Measures
+## What the tool does to limit risk
 
-This project implements several security measures:
+### What it installs
 
-### Code Security
+- MCP servers, subagents and skills come from a catalog in this repository. The tool does not search a registry at run time.
+- npm packages and Docker images carry an exact version. Skills and subagents are pinned to a full commit SHA.
+- The skills CLI runs at a fixed version, with telemetry off.
+- `npm run catalog:live` checks every entry against its live source, each week and before each release.
+- A pin protects you from later changes. It is not an audit: read skills and subagents before you use them.
 
-- TypeScript strict mode enabled
-- ESLint with security rules
-- CodeQL scanning on every PR
-- Regular dependency updates via Dependabot
+### What it writes
 
-### Supply Chain Security
+- Files that exist are kept or extended. `--force` backs them up first, in a folder that git ignores.
+- `.mcp.json` and `.env.example.mcp` get variable names such as `${GITHUB_PERSONAL_ACCESS_TOKEN}`, never values.
+- `--dry-run` writes nothing.
 
-- Pinned GitHub Actions to full commit SHAs
-- npm package provenance attestations
-- Minimal runtime dependencies
-- OpenSSF Scorecard monitoring
+### What it reads and runs
 
-### File Handling
+- Files such as `.env`, private keys, credentials and Terraform state are left out of the analysis.
+- No code from the analyzed repository is executed.
+- If the `claude` CLI is installed, it gets the detected technologies and dependency names. It has no tools while detecting technologies, and read-only tools while writing AGENTS.md.
+- Commands are started without a shell and with a timeout.
 
-- Secret files are excluded from analysis (`.env`, `*.pem`, credentials, etc.)
-- Atomic file writes to prevent partial writes
-- No execution of analyzed code
+### How it is published
 
-### CLI Security
-
-- Shell injection prevention (arguments passed safely)
-- Timeouts on external command execution
-- Clear error messages without exposing sensitive data
+- npm trusted publishing (OIDC) with provenance, from a protected environment.
+- GitHub Actions are pinned to full commit SHAs.
 
 ## Scope
 

@@ -39,23 +39,19 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Fetch all history for changelog generation
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
-          cache: "npm"
+          # Node 24 ships npm 11.5.1+, which trusted publishing needs
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
-
-      # OIDC Trusted Publishing requires npm 11.5.1+
-      - name: Upgrade npm for OIDC support
-        run: |
-          npm install -g npm@latest
-          npm --version
+          # A job that can publish does not read caches other workflows can write
+          package-manager-cache: false
 
       - name: Install dependencies
         run: npm ci
@@ -69,14 +65,23 @@ jobs:
       - name: Validate catalogs
         run: npm run catalog:lint
 
+      # The catalog names packages and servers that others control. Look again
+      # before publishing it.
+      - name: Check catalogs against live sources
+        run: npm run catalog:live
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       - name: Create Release Pull Request or Publish
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
           # Command to run when there are changesets to version
           version: npm run version
-          # Command to run when publishing - uses provenance for supply chain security
-          publish: npm publish --provenance --access public
+          # Does nothing when this version is already on npm. The action creates the
+          # GitHub release from the "New tag:" line this script prints. --silent,
+          # because npm would print the script itself, which has those words in it.
+          publish: npm run --silent release
           # Title for the version PR
           title: "chore: release"
           # Commit message for version bumps
@@ -88,5 +93,7 @@ jobs:
 
       - name: Published packages
         if: steps.changesets.outputs.published == 'true'
+        env:
+          PACKAGES: ${{ steps.changesets.outputs.publishedPackages }}
         run: |
-          echo "::notice::Published packages: ${{ steps.changesets.outputs.publishedPackages }}"
+          echo "::notice::Published packages: $PACKAGES"

@@ -165,13 +165,11 @@ describe("utils", () => {
 
   describe("deepMerge", () => {
     it("should merge shallow objects", () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const result = deepMerge({ a: 1, b: 2 } as any, { b: 3, c: 4 } as any);
       expect(result).toEqual({ a: 1, b: 3, c: 4 });
     });
 
     it("should merge nested objects", () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const result = deepMerge(
         { a: { x: 1, y: 2 } } as any,
         { a: { y: 3, z: 4 } } as any
@@ -180,9 +178,7 @@ describe("utils", () => {
     });
 
     it("should not mutate original objects", () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const target = { a: 1 } as any;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const source = { b: 2 } as any;
 
       deepMerge(target, source);

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, basename } from "node:path";
-import type { SubagentCatalogEntry, SelectionResult } from "../types.js";
-import { safeWriteFile, ensureDir, backupFile, runCommand } from "../utils.js";
+import type { Change, SubagentCatalogEntry, SelectionResult } from "../types.js";
+import { writeOwned } from "../utils.js";
 
 /**
  * Options for subagent generation
@@ -11,99 +11,44 @@ export interface SubagentGeneratorOptions {
   root: string;
   /** Selected subagents */
   selections: SelectionResult<SubagentCatalogEntry>[];
-  /** Force overwrite */
+  /** Back up and replace agents that already exist */
   force: boolean;
   /** Dry run mode */
   dryRun: boolean;
-  /** Verbose logging */
-  verbose?: boolean;
 }
 
 /**
- * Result of subagent generation
- */
-export interface SubagentGeneratorResult {
-  agentsDir: string;
-  installedAgents: string[];
-  skippedAgents: string[];
-  backupPaths: string[];
-}
-
-/**
- * Generate/install subagents in .claude/agents/
+ * Install the selected subagents in .claude/agents/
  */
 export async function generateSubagents(
   options: SubagentGeneratorOptions
-): Promise<SubagentGeneratorResult> {
-  const { root, selections, force, dryRun, verbose = false } = options;
+): Promise<{ changes: Change[] }> {
+  const { root, selections, force, dryRun } = options;
 
-  const log = verbose ? console.log.bind(console) : () => {};
+  const changes = await Promise.all(
+    selections.map(async ({ entry }): Promise<Change> => {
+      const target = `.claude/agents/${entry.name}.md`;
+      const path = join(root, target);
 
-  const agentsDir = join(root, ".claude", "agents");
-  const installedAgents: string[] = [];
-  const skippedAgents: string[] = [];
-  const backupPaths: string[] = [];
-
-  if (!dryRun) {
-    ensureDir(agentsDir);
-  }
-
-  // Get existing agents
-  const existingAgents = getExistingAgents(root);
-
-  for (const selection of selections) {
-    const entry = selection.entry;
-    const agentPath = join(agentsDir, `${entry.name}.md`);
-
-    // Skip if exists and not forcing
-    if (existingAgents.includes(entry.name) && !force) {
-      log(`Skipping ${entry.name} - already exists`);
-      skippedAgents.push(entry.name);
-      continue;
-    }
-
-    // Generate agent content based on source type
-    let content: string;
-
-    switch (entry.source.type) {
-      case "inline":
-        content = entry.source.content || generateDefaultAgentContent(entry);
-        break;
-
-      case "github":
-        // Try to fetch from GitHub, fallback to generated
-        content = await fetchGitHubAgent(entry, verbose);
-        break;
-
-      case "plugin":
-        // For plugins, generate a reference/stub
-        content = generatePluginAgentContent(entry);
-        break;
-
-      default:
-        content = generateDefaultAgentContent(entry);
-    }
-
-    if (!dryRun) {
-      // Backup if exists
-      if (existsSync(agentPath) && !force) {
-        const backup = backupFile(agentPath);
-        if (backup) backupPaths.push(backup);
+      // Nothing to download when the file stays as it is, or in a dry run
+      if (dryRun || (existsSync(path) && !force)) {
+        return { action: writeOwned(path, "", { force, dryRun: true }).action, target };
       }
 
-      safeWriteFile(agentPath, content);
-      log(`Installed ${entry.name}`);
-    }
+      try {
+        const content = await loadAgent(entry);
+        return { action: writeOwned(path, content, { force, dryRun }).action, target };
+      } catch (error) {
+        return {
+          action: "fail",
+          target,
+          note: error instanceof Error ? error.message : String(error),
+        };
+      }
+    })
+  );
 
-    installedAgents.push(entry.name);
-  }
-
-  return {
-    agentsDir,
-    installedAgents,
-    skippedAgents,
-    backupPaths,
-  };
+  return { changes };
 }
 
 /**
@@ -115,233 +60,36 @@ export function getExistingAgents(root: string): string[] {
     return [];
   }
 
-  try {
-    return readdirSync(agentsDir)
-      .filter((f) => f.endsWith(".md"))
-      .map((f) => basename(f, ".md"));
-  } catch {
-    return [];
-  }
+  return readdirSync(agentsDir)
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => basename(f, ".md"));
 }
 
 /**
- * Fetch agent content from GitHub
+ * Get the agent definition, from the pinned commit for GitHub sources
  */
-async function fetchGitHubAgent(
-  entry: SubagentCatalogEntry,
-  verbose: boolean
-): Promise<string> {
-  const { repo, path } = entry.source;
-
-  if (!repo || !path) {
-    return generateDefaultAgentContent(entry);
+async function loadAgent(entry: SubagentCatalogEntry): Promise<string> {
+  const { source } = entry;
+  if (source.type === "inline") {
+    return source.content;
   }
 
-  // Try to fetch raw content from GitHub
-  const rawUrl = `https://raw.githubusercontent.com/${repo}/main/${path}`;
-
-  try {
-    const response = await fetch(rawUrl);
-    if (response.ok) {
-      const content = await response.text();
-      return content;
-    }
-  } catch (error) {
-    if (verbose) {
-      console.error(`Failed to fetch ${entry.name} from GitHub:`, error);
-    }
+  const file = `${source.repo}/${source.ref}/${source.path}`;
+  const response = await fetch(`https://raw.githubusercontent.com/${file}`, {
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    throw new Error(`download failed (HTTP ${response.status})`);
   }
 
-  // Fallback to generated content
-  return generateDefaultAgentContent(entry);
-}
+  const content = await response.text();
+  if (!new RegExp(`^---\\n(?:.*\\n)*?name:\\s*${entry.name}\\s*\\n`).test(content)) {
+    throw new Error("the downloaded file is not the expected agent definition");
+  }
 
-/**
- * Generate content for a plugin-based agent
- */
-function generatePluginAgentContent(entry: SubagentCatalogEntry): string {
-  return `---
-name: ${entry.name}
-description: ${entry.description || `Specialized ${entry.name} assistant`}
-source: ${entry.source.pluginName || "voltagent"}
----
+  const origin = `https://github.com/${source.repo}`;
+  return `${content.trimEnd()}
 
-# ${formatAgentName(entry.name)}
-
-${entry.description || `A specialized assistant for ${entry.name.replace(/-/g, " ")} tasks.`}
-
-## Expertise
-
-${entry.tags.map((t) => `- ${t}`).join("\n")}
-
-## Usage
-
-This agent is sourced from the **${entry.source.pluginName || "voltagent"}** plugin.
-
-To use this agent, reference it in your prompts or use the \`/agents\` command in Claude Code.
-
-## Capabilities
-
-${generateCapabilities(entry)}
+<!-- Source: ${origin}/blob/${source.ref}/${source.path} (license: ${origin}/blob/${source.ref}/LICENSE) -->
 `;
-}
-
-/**
- * Generate default agent content
- */
-function generateDefaultAgentContent(entry: SubagentCatalogEntry): string {
-  return `---
-name: ${entry.name}
-description: ${entry.description || `Specialized ${entry.name} assistant`}
----
-
-# ${formatAgentName(entry.name)}
-
-${entry.description || `A specialized assistant for ${entry.name.replace(/-/g, " ")} tasks.`}
-
-## Expertise Areas
-
-${entry.tags.map((t) => `- **${t}**`).join("\n")}
-
-## Capabilities
-
-${generateCapabilities(entry)}
-
-## Guidelines
-
-${generateGuidelines(entry)}
-
----
-
-*Generated by [agents-init](https://github.com/Paldom/agents-init)*
-`;
-}
-
-/**
- * Format agent name for display
- */
-function formatAgentName(name: string): string {
-  return name
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
-/**
- * Generate capabilities based on tags
- */
-function generateCapabilities(entry: SubagentCatalogEntry): string {
-  const capabilities: string[] = [];
-  const tags = new Set(entry.tags);
-
-  // Role-based capabilities
-  if (tags.has("frontend-developer") || tags.has("frontend")) {
-    capabilities.push("- Build responsive and accessible user interfaces");
-    capabilities.push("- Implement component-based architecture");
-    capabilities.push("- Optimize frontend performance");
-  }
-
-  if (tags.has("backend-developer") || tags.has("backend")) {
-    capabilities.push("- Design and implement APIs");
-    capabilities.push("- Handle data validation and security");
-    capabilities.push("- Optimize database queries");
-  }
-
-  if (tags.has("fullstack-developer") || tags.has("full-stack")) {
-    capabilities.push("- End-to-end feature development");
-    capabilities.push("- Integration between frontend and backend");
-    capabilities.push("- Full application architecture");
-  }
-
-  if (tags.has("database-expert") || tags.has("data-architect")) {
-    capabilities.push("- Database schema design");
-    capabilities.push("- Query optimization");
-    capabilities.push("- Data modeling and migrations");
-  }
-
-  if (tags.has("qa-engineer") || tags.has("test-writer")) {
-    capabilities.push("- Write comprehensive test suites");
-    capabilities.push("- Design testing strategies");
-    capabilities.push("- Ensure code quality and coverage");
-  }
-
-  if (tags.has("devops-engineer")) {
-    capabilities.push("- CI/CD pipeline configuration");
-    capabilities.push("- Infrastructure automation");
-    capabilities.push("- Deployment and monitoring");
-  }
-
-  if (tags.has("security-engineer") || tags.has("security")) {
-    capabilities.push("- Security best practices implementation");
-    capabilities.push("- Vulnerability assessment");
-    capabilities.push("- Authentication and authorization");
-  }
-
-  if (tags.has("technical-writer")) {
-    capabilities.push("- Write clear documentation");
-    capabilities.push("- Create API references");
-    capabilities.push("- Maintain README and guides");
-  }
-
-  if (tags.has("ui-designer") || tags.has("ux-designer")) {
-    capabilities.push("- Design consistent UI components");
-    capabilities.push("- Ensure accessibility compliance");
-    capabilities.push("- Create design systems");
-  }
-
-  if (tags.has("charting") || tags.has("data-viz")) {
-    capabilities.push("- Create interactive visualizations");
-    capabilities.push("- Implement charts and graphs");
-    capabilities.push("- Handle data transformation for display");
-  }
-
-  if (tags.has("ai") || tags.has("llm") || tags.has("mcp")) {
-    capabilities.push("- Integrate AI/LLM capabilities");
-    capabilities.push("- Build agent-based systems");
-    capabilities.push("- Implement RAG architectures");
-  }
-
-  // Default capabilities if none matched
-  if (capabilities.length === 0) {
-    capabilities.push("- Provide specialized expertise in this domain");
-    capabilities.push("- Follow best practices and patterns");
-    capabilities.push("- Write clean, maintainable code");
-  }
-
-  return capabilities.join("\n");
-}
-
-/**
- * Generate guidelines based on agent type
- */
-function generateGuidelines(entry: SubagentCatalogEntry): string {
-  const guidelines: string[] = [];
-  const tags = new Set(entry.tags);
-
-  guidelines.push("When working on tasks:");
-  guidelines.push("");
-
-  if (tags.has("frontend") || tags.has("react") || tags.has("vue")) {
-    guidelines.push("1. Prioritize user experience and accessibility");
-    guidelines.push("2. Use semantic HTML and ARIA attributes");
-    guidelines.push("3. Ensure responsive design across devices");
-  } else if (tags.has("backend") || tags.has("api")) {
-    guidelines.push("1. Follow RESTful or GraphQL best practices");
-    guidelines.push("2. Implement proper error handling");
-    guidelines.push("3. Consider security implications");
-  } else if (tags.has("testing") || tags.has("qa-engineer")) {
-    guidelines.push("1. Write tests that are maintainable and readable");
-    guidelines.push("2. Focus on critical user paths");
-    guidelines.push("3. Use appropriate test types (unit, integration, e2e)");
-  } else if (tags.has("devops-engineer")) {
-    guidelines.push("1. Automate repetitive tasks");
-    guidelines.push("2. Document infrastructure changes");
-    guidelines.push("3. Consider security and cost implications");
-  } else {
-    guidelines.push("1. Follow existing code patterns");
-    guidelines.push("2. Write self-documenting code");
-    guidelines.push("3. Consider edge cases and error handling");
-  }
-
-  return guidelines.join("\n");
 }

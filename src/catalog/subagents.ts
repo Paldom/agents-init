@@ -2,186 +2,107 @@ import type { Tag } from "../tags.js";
 import type { SubagentCatalogEntry } from "../types.js";
 
 /**
- * Subagent catalog - comprehensive list of Claude Code subagents with tag mappings
+ * Subagent catalog.
  *
- * Sourced from VoltAgent's awesome-claude-code-subagents collection
- * See https://github.com/VoltAgent/awesome-claude-code-subagents
+ * Agent definitions are downloaded from VoltAgent's MIT-licensed collection at
+ * one pinned commit. When you move SUBAGENTS_REF, read the diff of the listed
+ * files first, then run `npm run catalog:live`.
  *
- * Subagents can be installed via:
- * 1. Plugin marketplace (if available)
- * 2. Vendored into .claude/agents/<name>.md
- *
- * Selection uses tag overlap scoring - subagents with more matching tags rank higher
+ * The first tag must prove that the repository needs the agent.
  */
+export const SUBAGENTS_REPO = "VoltAgent/awesome-claude-code-subagents";
+export const SUBAGENTS_REF = "bb1ae62123a2025aa66124393cca74157f5e15ac"; // 2026-12-21
+
+const agent = (file: string, tags: Tag[]): SubagentCatalogEntry => ({
+  name: file.slice(file.indexOf("/") + 1),
+  source: {
+    type: "github",
+    repo: SUBAGENTS_REPO,
+    ref: SUBAGENTS_REF,
+    path: `categories/${file}.md`,
+  },
+  tags,
+});
+
 export const SUBAGENTS_CATALOG_SEED: SubagentCatalogEntry[] = [
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-core-dev
-  // ═══════════════════════════════════════════════════════════════
-  { name: "api-designer", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["api-designer", "api", "rest", "graphql", "openapi", "backend"] },
-  { name: "backend-developer", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["backend-developer", "backend", "api", "rest", "postgres", "security"] },
-  { name: "electron-pro", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["electron", "javascript", "typescript", "frontend", "ui"] },
-  { name: "frontend-developer", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["frontend-developer", "frontend", "ui", "ux", "react", "vue", "angular", "a11y"] },
-  { name: "fullstack-developer", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["fullstack-developer", "full-stack", "frontend", "backend", "api", "typescript", "node"] },
-  { name: "graphql-architect", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["graphql", "api", "backend", "full-stack"] },
-  { name: "microservices-architect", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["backend", "api", "grpc", "docker", "kubernetes", "terraform"] },
-  { name: "mobile-developer", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["mobile-developer", "react-native", "expo", "flutter", "android", "ios"] },
-  { name: "ui-designer", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["ui-designer", "ui", "ux", "design-system", "a11y", "tailwind", "storybook"] },
-  { name: "websocket-engineer", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["websocket", "realtime", "backend", "api", "socket-io"] },
-  { name: "wordpress-master", source: { type: "plugin", pluginName: "voltagent-core-dev" }, tags: ["cms", "php", "mysql", "frontend", "seo", "performance"] },
+  // Core development
+  agent("01-core-development/api-designer", ["openapi", "api", "rest", "graphql", "api-designer"]),
+  agent("01-core-development/backend-developer", ["backend-developer", "backend", "api", "rest"]),
+  agent("01-core-development/electron-pro", ["electron", "javascript", "typescript"]),
+  agent("01-core-development/frontend-developer", ["frontend-developer", "frontend", "ui", "react", "vue", "angular"]),
+  agent("01-core-development/fullstack-developer", ["fullstack-developer", "full-stack", "frontend", "backend", "api"]),
+  agent("01-core-development/graphql-architect", ["graphql", "api", "backend"]),
+  agent("01-core-development/microservices-architect", ["kubernetes", "grpc", "backend", "docker"]),
+  agent("01-core-development/mobile-developer", ["mobile-developer", "react-native", "expo", "flutter", "android", "ios"]),
+  agent("01-core-development/ui-designer", ["design-system", "ui", "ux", "a11y", "storybook"]),
+  agent("01-core-development/websocket-engineer", ["websocket", "realtime", "socket-io", "backend"]),
 
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-lang
-  // ═══════════════════════════════════════════════════════════════
-  { name: "typescript-pro", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["typescript", "javascript", "node", "lint", "eslint"] },
-  { name: "sql-pro", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["database-expert", "postgres", "mysql", "sqlite", "data-architect"] },
-  { name: "swift-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["swift", "ios", "swiftui", "mobile-developer"] },
-  { name: "vue-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["vue", "frontend", "ui", "typescript"] },
-  { name: "angular-architect", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["angular", "frontend", "typescript"] },
-  { name: "cpp-pro", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["performance-engineer", "performance", "security-engineer"] },
-  { name: "csharp-developer", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["csharp", "dotnet", "backend", "api", "rest"] },
-  { name: "django-developer", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["python", "django", "backend", "api", "rest"] },
-  { name: "dotnet-core-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["dotnet", "csharp", "backend", "api", "rest"] },
-  { name: "dotnet-framework-4.8-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["dotnet", "csharp", "backend", "api", "rest"] },
-  { name: "elixir-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["elixir", "phoenix", "backend", "api"] },
-  { name: "flutter-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["flutter", "mobile-developer", "ios", "android"] },
-  { name: "golang-pro", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["go", "gin", "backend", "api", "rest"] },
-  { name: "java-architect", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["java", "spring", "backend", "api"] },
-  { name: "javascript-pro", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["javascript", "node", "frontend", "backend", "api"] },
-  { name: "powershell-5.1-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["devops-engineer", "ci", "cd", "security", "compliance"] },
-  { name: "powershell-7-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["devops-engineer", "ci", "cd", "security"] },
-  { name: "kotlin-specialist", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["kotlin", "kmp", "android", "mobile-developer"] },
-  { name: "laravel-specialist", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["php", "laravel", "backend", "api", "mysql"] },
-  { name: "nextjs-developer", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["next", "react", "typescript", "full-stack", "node", "vercel"] },
-  { name: "php-pro", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["php", "backend", "api", "mysql", "cms"] },
-  { name: "python-pro", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["python", "backend", "api", "rest"] },
-  { name: "rails-expert", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["ruby", "rails", "backend", "api"] },
-  { name: "react-specialist", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["react", "frontend", "ui", "typescript", "performance"] },
-  { name: "rust-engineer", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["rust", "backend", "performance", "security"] },
-  { name: "spring-boot-engineer", source: { type: "plugin", pluginName: "voltagent-lang" }, tags: ["java", "spring", "backend", "api", "rest"] },
+  // Languages and frameworks
+  agent("02-language-specialists/typescript-pro", ["typescript", "javascript", "node"]),
+  agent("02-language-specialists/javascript-pro", ["javascript", "node"]),
+  agent("02-language-specialists/python-pro", ["python", "backend", "api"]),
+  agent("02-language-specialists/golang-pro", ["go", "backend", "api"]),
+  agent("02-language-specialists/rust-engineer", ["rust", "performance"]),
+  agent("02-language-specialists/php-pro", ["php", "backend"]),
+  agent("02-language-specialists/csharp-developer", ["csharp", "dotnet", "backend"]),
+  agent("02-language-specialists/dotnet-core-expert", ["dotnet", "csharp", "backend"]),
+  agent("02-language-specialists/java-architect", ["java", "spring", "backend"]),
+  agent("02-language-specialists/spring-boot-engineer", ["spring", "java", "backend"]),
+  agent("02-language-specialists/kotlin-specialist", ["kotlin", "kmp", "android"]),
+  agent("02-language-specialists/swift-expert", ["swift", "ios", "swiftui"]),
+  agent("02-language-specialists/elixir-expert", ["elixir", "phoenix", "backend"]),
+  agent("02-language-specialists/flutter-expert", ["flutter", "mobile-developer"]),
+  agent("02-language-specialists/react-specialist", ["react", "frontend", "ui", "typescript"]),
+  agent("02-language-specialists/nextjs-developer", ["next", "react", "typescript", "vercel"]),
+  agent("02-language-specialists/vue-expert", ["vue", "frontend", "ui"]),
+  agent("02-language-specialists/angular-architect", ["angular", "frontend", "typescript"]),
+  agent("02-language-specialists/django-developer", ["django", "python", "backend"]),
+  agent("02-language-specialists/laravel-specialist", ["laravel", "php", "backend"]),
+  agent("02-language-specialists/rails-expert", ["rails", "ruby", "backend"]),
+  agent("02-language-specialists/sql-pro", ["database-expert", "postgres", "mysql", "sqlite"]),
 
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-infra
-  // ═══════════════════════════════════════════════════════════════
-  { name: "azure-infra-engineer", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["azure", "devops-engineer", "terraform", "ci", "cd"] },
-  { name: "cloud-architect", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["aws", "gcp", "azure", "devops-engineer", "kubernetes", "docker", "terraform"] },
-  { name: "database-administrator", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["database-expert", "postgres", "mysql", "monitoring", "security"] },
-  { name: "deployment-engineer", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["devops-engineer", "cd", "ci", "docker", "kubernetes", "serverless"] },
-  { name: "devops-engineer", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["devops-engineer", "ci", "cd", "docker", "kubernetes", "terraform", "git"] },
-  { name: "devops-incident-responder", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["devops-engineer", "monitoring", "logging", "tracing", "security"] },
-  { name: "incident-responder", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["monitoring", "logging", "security", "devops-engineer"] },
-  { name: "kubernetes-specialist", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["kubernetes", "docker", "devops-engineer"] },
-  { name: "network-engineer", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["security-engineer", "devops-engineer", "monitoring"] },
-  { name: "platform-engineer", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["devops-engineer", "kubernetes", "terraform", "aws", "gcp", "azure"] },
-  { name: "security-engineer", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["security-engineer", "security", "compliance", "devops-engineer"] },
-  { name: "sre-engineer", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["devops-engineer", "monitoring", "logging", "tracing", "prometheus", "grafana"] },
-  { name: "terraform-engineer", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["terraform", "devops-engineer", "aws", "gcp", "azure"] },
-  { name: "windows-infra-admin", source: { type: "plugin", pluginName: "voltagent-infra" }, tags: ["devops-engineer", "security-engineer", "security", "compliance", "monitoring"] },
+  // Infrastructure
+  agent("03-infrastructure/cloud-architect", ["aws", "gcp", "azure", "terraform"]),
+  agent("03-infrastructure/azure-infra-engineer", ["azure", "terraform"]),
+  agent("03-infrastructure/terraform-engineer", ["terraform", "devops-engineer"]),
+  agent("03-infrastructure/kubernetes-specialist", ["kubernetes", "docker"]),
+  agent("03-infrastructure/platform-engineer", ["kubernetes", "terraform", "devops-engineer"]),
+  agent("03-infrastructure/devops-engineer", ["devops-engineer", "ci", "cd", "docker", "kubernetes"]),
+  agent("03-infrastructure/deployment-engineer", ["devops-engineer", "cd", "ci", "docker"]),
+  agent("03-infrastructure/sre-engineer", ["monitoring", "observability", "tracing", "logging"]),
+  agent("03-infrastructure/database-administrator", ["database-expert", "postgres", "mysql"]),
+  agent("03-infrastructure/security-engineer", ["security-engineer", "security"]),
 
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-qa-sec
-  // ═══════════════════════════════════════════════════════════════
-  { name: "accessibility-tester", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["a11y", "frontend", "ui", "qa-engineer", "testing"] },
-  { name: "ad-security-reviewer", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["security-engineer", "security", "compliance"] },
-  { name: "architect-reviewer", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["full-stack", "backend", "frontend", "api", "security"] },
-  { name: "chaos-engineer", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["testing", "devops-engineer", "monitoring", "kubernetes", "docker"] },
-  { name: "code-reviewer", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["lint", "testing", "security", "performance"] },
-  { name: "compliance-auditor", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["compliance", "security", "security-engineer"] },
-  { name: "debugger", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["testing", "logging", "monitoring"] },
-  { name: "error-detective", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["logging", "monitoring", "tracing"] },
-  { name: "penetration-tester", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["security", "security-engineer"] },
-  { name: "performance-engineer", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["performance-engineer", "performance", "backend", "frontend"] },
-  { name: "powershell-security-hardening", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["security-engineer", "security", "compliance", "devops-engineer"] },
-  { name: "qa-expert", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["qa-engineer", "testing", "unit-tests", "integration-tests", "e2e"] },
-  { name: "security-auditor", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["security-engineer", "security", "compliance"] },
-  { name: "test-automator", source: { type: "plugin", pluginName: "voltagent-qa-sec" }, tags: ["test-writer", "qa-engineer", "testing", "e2e", "playwright", "cypress"] },
+  // Quality and security
+  agent("04-quality-security/code-reviewer", ["lint", "testing", "security"]),
+  agent("04-quality-security/debugger", ["testing", "logging"]),
+  agent("04-quality-security/qa-expert", ["qa-engineer", "testing", "e2e"]),
+  agent("04-quality-security/test-automator", ["e2e", "playwright", "cypress", "testing"]),
+  agent("04-quality-security/performance-engineer", ["performance", "performance-engineer"]),
+  agent("04-quality-security/accessibility-tester", ["a11y", "frontend", "ui"]),
+  agent("04-quality-security/error-detective", ["logging", "monitoring", "tracing"]),
+  agent("04-quality-security/security-auditor", ["security", "security-engineer"]),
+  agent("04-quality-security/compliance-auditor", ["compliance", "security"]),
 
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-data-ai
-  // ═══════════════════════════════════════════════════════════════
-  { name: "ai-engineer", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["ai", "llm", "agents", "backend", "python"] },
-  { name: "data-analyst", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["data-viz", "charting", "python", "postgres", "mysql"] },
-  { name: "data-engineer", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["data-architect", "database-expert", "postgres", "kafka", "redis"] },
-  { name: "data-scientist", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["ai", "python", "data-viz", "charting", "embeddings"] },
-  { name: "database-optimizer", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["database-expert", "performance", "postgres", "mysql", "redis"] },
-  { name: "llm-architect", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["ai", "llm", "rag", "embeddings", "vector-db", "langchain", "llamaindex", "openai", "anthropic"] },
-  { name: "machine-learning-engineer", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["ai", "python", "embeddings", "vector-db"] },
-  { name: "ml-engineer", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["ai", "python"] },
-  { name: "mlops-engineer", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["ai", "python", "devops-engineer", "docker", "kubernetes", "ci", "cd"] },
-  { name: "nlp-engineer", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["ai", "python", "llm"] },
-  { name: "postgres-pro", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["postgres", "database-expert", "data-architect", "performance"] },
-  { name: "prompt-engineer", source: { type: "plugin", pluginName: "voltagent-data-ai" }, tags: ["ai", "llm", "rag", "openai", "anthropic"] },
+  // Data and AI
+  agent("05-data-ai/postgres-pro", ["postgres", "database-expert"]),
+  agent("05-data-ai/database-optimizer", ["database-expert", "postgres", "mysql", "performance"]),
+  agent("05-data-ai/data-engineer", ["kafka", "data-architect"]),
+  agent("05-data-ai/ai-engineer", ["ai", "llm", "agents"]),
+  agent("05-data-ai/llm-architect", ["llm", "ai", "rag", "vector-db"]),
+  agent("05-data-ai/prompt-engineer", ["llm", "ai"]),
 
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-dev-exp
-  // ═══════════════════════════════════════════════════════════════
-  { name: "build-engineer", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["ci", "cd", "monorepo", "vite", "webpack", "esbuild", "swc"] },
-  { name: "cli-developer", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["node", "javascript", "typescript", "python", "docs"] },
-  { name: "dependency-manager", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["node", "python", "ci", "cd"] },
-  { name: "documentation-engineer", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["technical-writer", "docs", "markdown", "mdx", "docusaurus", "vitepress", "communication"] },
-  { name: "dx-optimizer", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["performance", "docs", "communication"] },
-  { name: "git-workflow-manager", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["git", "ci", "cd", "release-manager"] },
-  { name: "legacy-modernizer", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["full-stack", "backend", "frontend", "typescript", "node"] },
-  { name: "mcp-developer", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["mcp", "agents", "ai", "node", "typescript"] },
-  { name: "powershell-ui-architect", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["ui", "ux", "devops-engineer"] },
-  { name: "powershell-module-architect", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["devops-engineer", "ci", "cd", "security"] },
-  { name: "refactoring-specialist", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["full-stack", "backend", "frontend", "performance"] },
-  { name: "slack-expert", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["communication", "api", "node"] },
-  { name: "tooling-engineer", source: { type: "plugin", pluginName: "voltagent-dev-exp" }, tags: ["devops-engineer", "ci", "cd", "node", "typescript"] },
+  // Developer experience
+  agent("06-developer-experience/build-engineer", ["monorepo", "ci", "webpack", "vite", "esbuild"]),
+  agent("06-developer-experience/dependency-manager", ["monorepo", "node"]),
+  agent("06-developer-experience/documentation-engineer", ["docs", "markdown", "technical-writer"]),
+  agent("06-developer-experience/mcp-developer", ["mcp", "agents", "ai"]),
 
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-domains
-  // ═══════════════════════════════════════════════════════════════
-  { name: "api-documenter", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["docs", "openapi", "api", "rest", "graphql", "technical-writer"] },
-  { name: "blockchain-developer", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["backend", "api", "security", "node", "typescript"] },
-  { name: "embedded-systems", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["performance-engineer", "security-engineer", "rust", "go"] },
-  { name: "fintech-engineer", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["backend", "api", "security", "compliance", "stripe"] },
-  { name: "game-developer", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["performance", "ui", "animation", "javascript"] },
-  { name: "iot-engineer", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["backend", "security", "realtime", "websocket"] },
-  { name: "m365-admin", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["devops-engineer", "security", "compliance", "communication"] },
-  { name: "mobile-app-developer", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["mobile-developer", "ios", "android", "react-native", "flutter", "expo"] },
-  { name: "payment-integration", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["stripe", "ecommerce", "backend", "api", "security"] },
-  { name: "quant-analyst", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["data-viz", "charting", "python", "data-architect"] },
-  { name: "risk-manager", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["compliance", "security", "communication"] },
-  { name: "seo-specialist", source: { type: "plugin", pluginName: "voltagent-domains" }, tags: ["seo", "marketing", "frontend", "performance"] },
-
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-biz
-  // ═══════════════════════════════════════════════════════════════
-  { name: "business-analyst", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["communication", "docs", "api"] },
-  { name: "content-marketer", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["marketing", "seo", "communication", "docs"] },
-  { name: "customer-success-manager", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["communication", "marketing"] },
-  { name: "legal-advisor", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["compliance", "security", "docs", "communication"] },
-  { name: "product-manager", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["communication", "docs", "api"] },
-  { name: "project-manager", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["communication", "docs"] },
-  { name: "sales-engineer", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["communication", "marketing", "api", "backend"] },
-  { name: "scrum-master", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["communication"] },
-  { name: "technical-writer", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["technical-writer", "docs", "markdown", "communication"] },
-  { name: "ux-researcher", source: { type: "plugin", pluginName: "voltagent-biz" }, tags: ["ux", "ux-designer", "communication"] },
-
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-meta
-  // ═══════════════════════════════════════════════════════════════
-  { name: "agent-installer", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "docs", "mcp", "communication"] },
-  { name: "agent-organizer", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "communication"] },
-  { name: "context-manager", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "docs", "communication"] },
-  { name: "error-coordinator", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "logging", "monitoring", "tracing"] },
-  { name: "it-ops-orchestrator", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "devops-engineer", "monitoring", "ci", "cd"] },
-  { name: "knowledge-synthesizer", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["docs", "communication", "agents"] },
-  { name: "multi-agent-coordinator", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "communication"] },
-  { name: "performance-monitor", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "performance", "monitoring"] },
-  { name: "pied-piper", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "ci", "cd", "communication"] },
-  { name: "task-distributor", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "communication"] },
-  { name: "workflow-orchestrator", source: { type: "plugin", pluginName: "voltagent-meta" }, tags: ["agents", "ci", "cd", "devops-engineer"] },
-
-  // ═══════════════════════════════════════════════════════════════
-  // voltagent-research
-  // ═══════════════════════════════════════════════════════════════
-  { name: "research-analyst", source: { type: "plugin", pluginName: "voltagent-research" }, tags: ["docs", "communication", "marketing"] },
-  { name: "search-specialist", source: { type: "plugin", pluginName: "voltagent-research" }, tags: ["docs", "communication", "seo"] },
-  { name: "trend-analyst", source: { type: "plugin", pluginName: "voltagent-research" }, tags: ["marketing", "communication", "docs"] },
-  { name: "competitive-analyst", source: { type: "plugin", pluginName: "voltagent-research" }, tags: ["marketing", "communication", "docs"] },
-  { name: "market-researcher", source: { type: "plugin", pluginName: "voltagent-research" }, tags: ["marketing", "communication", "docs"] },
-  { name: "data-researcher", source: { type: "plugin", pluginName: "voltagent-research" }, tags: ["data-viz", "charting", "docs", "communication", "data-architect"] },
+  // Domains
+  agent("07-specialized-domains/api-documenter", ["openapi", "docs", "api"]),
+  agent("07-specialized-domains/game-developer", ["game-dev"]),
+  agent("07-specialized-domains/payment-integration", ["stripe", "ecommerce"]),
+  agent("07-specialized-domains/seo-specialist", ["seo", "marketing"]),
 ];
 
 /**
@@ -205,30 +126,6 @@ export function findSubagentByName(
  */
 export function findSubagentsByTag(tag: Tag): SubagentCatalogEntry[] {
   return SUBAGENTS_CATALOG_SEED.filter((s) => s.tags.includes(tag));
-}
-
-/**
- * Find subagents by plugin
- */
-export function findSubagentsByPlugin(
-  pluginName: string
-): SubagentCatalogEntry[] {
-  return SUBAGENTS_CATALOG_SEED.filter(
-    (s) => s.source.type === "plugin" && s.source.pluginName === pluginName
-  );
-}
-
-/**
- * Get all unique plugin names
- */
-export function getPluginNames(): string[] {
-  const plugins = new Set<string>();
-  for (const entry of SUBAGENTS_CATALOG_SEED) {
-    if (entry.source.type === "plugin" && entry.source.pluginName) {
-      plugins.add(entry.source.pluginName);
-    }
-  }
-  return Array.from(plugins);
 }
 
 /**

@@ -1,7 +1,7 @@
 {
   "name": "agents-init",
   "version": "1.0.2",
-  "description": "Initialize agent docs + tag-driven skills/MCP/subagents in one shot",
+  "description": "Set up a repository for AI coding agents in one command: AGENTS.md, CLAUDE.md, MCP servers, subagents and skills, picked from a pinned catalog",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -25,18 +25,19 @@
     "build": "tsup src/cli.ts src/index.ts --format esm --dts --clean",
     "dev": "tsup src/cli.ts src/index.ts --format esm --dts --watch",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src/",
-    "lint:fix": "eslint src/ --fix",
+    "lint": "eslint src scripts test",
+    "lint:fix": "eslint src scripts test --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "catalog:lint": "node --import tsx scripts/catalog-lint.ts",
+    "catalog:live": "node --import tsx scripts/catalog-live.ts",
     "pack:verify": "node scripts/verify-pack.js",
     "smoke:esm": "node -e \"import('agents-init').then(m => console.log('ESM import OK:', Object.keys(m)))\"",
     "prepublishOnly": "npm run build && npm run test && npm run catalog:lint",
     "changeset": "changeset",
     "version": "changeset version",
-    "release": "npm run build && changeset publish"
+    "release": "npm view \"agents-init@$npm_package_version\" version >/dev/null 2>&1 || { npm publish --provenance --access public && git tag \"v$npm_package_version\" && echo \"New tag: agents-init@$npm_package_version\"; }"
   },
   "keywords": [
     "claude",
@@ -71,30 +72,23 @@
     "url": "https://github.com/sponsors/Paldom"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.20.0"
   },
-  "packageManager": "npm@10.0.0",
   "sideEffects": false,
   "dependencies": {
-    "chalk": "^5.3.0",
-    "commander": "^12.1.0",
-    "glob": "^10.3.10",
-    "ignore": "^5.3.1",
-    "ora": "^8.0.1",
-    "picocolors": "^1.0.0",
-    "toml": "^3.0.0",
-    "yaml": "^2.4.1"
+    "commander": "^15.1.0",
+    "ignore": "^7.0.18"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.27.1",
-    "@types/node": "^20.11.0",
-    "@typescript-eslint/eslint-plugin": "^6.19.0",
-    "@typescript-eslint/parser": "^6.19.0",
-    "@vitest/coverage-v8": "^1.2.0",
-    "eslint": "^8.56.0",
-    "tsup": "^8.0.1",
-    "tsx": "^4.7.0",
-    "typescript": "^5.3.3",
-    "vitest": "^1.2.0"
+    "@changesets/cli": "^2.31.1",
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
   }
 }

@@ -6,7 +6,7 @@ Thank you for your interest in contributing to agents-init! This document provid
 
 ### Prerequisites
 
-- Node.js 18 or higher
+- Node.js 22.20 or higher
 - npm (comes with Node.js)
 - Git
 
@@ -38,6 +38,7 @@ npm run lint:fix    # Fix ESLint issues
 npm run test        # Run tests
 npm run test:watch  # Run tests in watch mode
 npm run catalog:lint # Validate catalog entries
+npm run catalog:live # Check catalog entries against npm, Docker Hub, GitHub and the MCP endpoints
 ```
 
 ## Project Structure
@@ -47,11 +48,11 @@ src/
 ├── analyzer/       # Repository analysis (file scanning, dependency detection)
 ├── catalog/        # Seed catalogs for skills, MCP servers, subagents
 ├── generators/     # File generation (AGENTS.md, .mcp.json, etc.)
-├── registry/       # MCP registry integration
 ├── selector/       # Tag-based selection algorithm
 ├── tagger/         # Tag detection (deterministic + Claude)
 ├── cli.ts          # CLI entry point
 ├── index.ts        # Programmatic API
+├── plan.ts         # Works out the changes and applies them (dry runs share this code)
 ├── tags.ts         # Tag vocabulary
 ├── types.ts        # TypeScript interfaces
 └── utils.ts        # Utility functions
@@ -79,40 +80,38 @@ All valid tags are defined in `src/tags.ts`. The vocabulary includes:
 
 ## Catalogs
 
-### Seed Catalogs
+The catalogs decide what gets installed into other people's repositories, so an entry needs evidence:
 
-The project includes curated seed catalogs for:
+- **MCP servers** (`src/catalog/mcp.ts`): the vendor's own documentation page, and a hosted `https://` endpoint or a package with an exact version. Use the read-only mode if the vendor documents one. Never write a secret, only `${NAME}`.
+- **Skills** (`src/catalog/skills.ts`): the skill exists at the pinned commit and you have read it.
+- **Subagents** (`src/catalog/subagents.ts`): the same.
 
-- **Skills** (`src/catalog/skills.ts`) - Claude Code skills packages
-- **MCP Servers** (`src/catalog/mcp.ts`) - Model Context Protocol servers
-- **Subagents** (`src/catalog/subagents.ts`) - Specialized AI assistants
+### Tags
 
-### Adding Catalog Entries
-
-Each entry must include:
-
-- Unique identifier (id/key/name)
-- Tags from the canonical vocabulary
-- Source information (repo, registry search, etc.)
-
-Example skill entry:
+The first tag of an entry must prove that a repository needs it. An entry is only selected when that tag was detected. The other tags rank it.
 
 ```typescript
 {
-  id: "my-skill",
-  repo: "owner/repo-skills",
-  tags: ["typescript", "react", "frontend"],
-  notes: "Description of the skill",
+  key: "sentry",
+  server: http("https://mcp.sentry.dev/mcp"),
+  docs: "https://mcp.sentry.dev/",
+  tags: ["sentry", "observability", "monitoring"],
+  notes: "Sentry issues, events and traces",
 }
 ```
 
+If nothing in a repository can show that an entry is needed, leave it out.
+
+### Moving a Pin
+
+`SKILLS_REF`, `SUBAGENTS_REF` and `SKILLS_CLI` are full commits or exact versions. Read the upstream diff of the listed files before you move one.
+
 ### Validating Catalogs
 
-Always run `npm run catalog:lint` after modifying catalogs. It validates:
+Run both after modifying a catalog:
 
-- All tags exist in the vocabulary
-- No duplicate identifiers
-- Required fields are present
+- `npm run catalog:lint` checks tags, duplicates, required fields and that everything is pinned
+- `npm run catalog:live` checks that packages, files, repositories and endpoints still exist
 
 ## Code Guidelines
 
@@ -127,11 +126,12 @@ Always run `npm run catalog:lint` after modifying catalogs. It validates:
 
 - Use clear, actionable error messages
 - Don't expose sensitive information in errors
-- Use appropriate exit codes (0=success, 1=failure, 2=prerequisites, 3=claude)
+- Exit with 0 on success and 1 when any step failed
 
 ### File Operations
 
-- Use `safeWriteFile` for atomic writes
+- Use `writeOwned` for files this tool owns: it never replaces an existing file without `force`
+- Merge into files the user owns (`.mcp.json`, `CLAUDE.md`)
 - Always use LF line endings (handled automatically)
 - Exclude secret files from analysis
 

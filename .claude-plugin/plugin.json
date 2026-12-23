@@ -1,7 +1,6 @@
 {
   "name": "agents-init",
-  "version": "1.0.0",
-  "description": "Run agents-init scaffolding via Claude Code commands",
+  "description": "Set up a repository for AI coding agents: AGENTS.md, CLAUDE.md, MCP servers, subagents and skills. Preview first, then apply.",
   "author": {
     "name": "dpal"
   },

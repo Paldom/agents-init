@@ -2,52 +2,30 @@
 description: "Show agents-init usage and examples"
 ---
 
-# agents-init Help
+# agents-init help
 
-**agents-init** bootstraps your repository for AI-assisted development by analyzing your codebase and configuring:
+Show the user this overview.
 
-- **AGENTS.md** - Vendor-neutral AI guidance
-- **CLAUDE.md** - Claude Code configuration
-- **.mcp.json** - MCP server configuration
-- **Subagents** - Specialized AI assistants
-- **Skills** - Claude Code skills for your stack
+agents-init looks at a repository and sets up what fits it:
 
-## Plugin Commands
+- **AGENTS.md**, and a CLAUDE.md that imports it
+- **.mcp.json** with MCP servers for products the repository uses
+- **Subagents** in `.claude/agents/`
+- **Skills** in `.claude/skills/`
 
-| Command | Description |
-|---------|-------------|
-| `/agents-init:analyze` | Preview changes without applying (dry-run) |
-| `/agents-init:run` | Apply changes to your repository |
-| `/agents-init:help` | Show this help |
+Files that already exist are kept.
 
-## Examples
+| Command | Effect |
+|---------|--------|
+| `/agents-init:analyze` | Preview, writes nothing |
+| `/agents-init:run` | Preview, ask, then apply |
+| `/agents-init:run --no-skills` | The same, without skills |
 
-```bash
-# Preview what would be generated
-/agents-init:analyze
-
-# Apply all changes
-/agents-init:run
-
-# Apply with verbose output
-/agents-init:run --verbose
-
-# Skip skills installation
-/agents-init:run --no-skills
-```
-
-## CLI Equivalent
-
-You can also run agents-init directly:
+The same from a terminal:
 
 ```bash
-npx -y agents-init@latest --dry-run  # Preview
-npx -y agents-init@latest            # Apply
+npx agents-init@latest --dry-run   # preview
+npx agents-init@latest             # asks before it writes
 ```
 
-## More Information
-
-- [GitHub Repository](https://github.com/Paldom/agents-init)
-- Marketplace: `/plugin marketplace add Paldom/agents-init`
-- [AGENTS.md Standard](https://agents.md)
-- [Claude Code Documentation](https://code.claude.com/docs)
+More: https://github.com/Paldom/agents-init

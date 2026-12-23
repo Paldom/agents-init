@@ -1,6 +1,6 @@
 import type { RepoProfile, TaggingResult, TagWithConfidence } from "../types.js";
 import { TAGS, type Tag, isValidTag } from "../tags.js";
-import { runCommand, parseJsonSafe } from "../utils.js";
+import { commandExists, runCommand, parseJsonSafe } from "../utils.js";
 
 /**
  * Options for the tagger
@@ -254,7 +254,8 @@ async function getClaudeTags(
     // Pass prompt as argument, not through shell
     const { stdout, stderr, exitCode } = await runCommand(
       "claude",
-      ["-p", "--output-format", "json", prompt],
+      // No tools: the prompt holds everything, and package names are untrusted text
+      ["-p", "--tools", "", "--output-format", "json", prompt],
       {
         timeout: 90000, // 90 second timeout for Claude
         shell: false,   // SECURITY: Don't use shell to prevent injection
@@ -268,9 +269,10 @@ async function getClaudeTags(
       return null;
     }
 
-    // Parse Claude's JSON output
-    const output = parseJsonSafe<ClaudeTagOutput>(stdout);
-    if (!output) {
+    // The CLI wraps the answer: {"type": "result", "result": "<text>", ...}
+    const answer = parseJsonSafe<{ result?: string }>(stdout)?.result ?? "";
+    const output = parseJsonSafe<ClaudeTagOutput>(answer.replace(/^[^{]*|[^}]*$/g, ""));
+    if (!Array.isArray(output?.tags)) {
       if (verbose) {
         console.error("Failed to parse Claude output:", stdout.slice(0, 500));
       }
@@ -285,8 +287,8 @@ async function getClaudeTags(
       }
     }
 
-    const primary = output.primary.filter(isValidTag) as Tag[];
-    const roles = output.roles.filter(isValidTag) as Tag[];
+    const primary = (output.primary ?? []).filter(isValidTag) as Tag[];
+    const roles = (output.roles ?? []).filter(isValidTag) as Tag[];
 
     return { tags, primary, roles };
   } catch (error) {
@@ -431,6 +433,5 @@ function finalizeTags(tags: TagWithConfidence[]): TaggingResult {
  * Cross-platform: works on Windows, macOS, and Linux
  */
 export async function isClaudeAvailable(): Promise<boolean> {
-  const { commandExists } = await import("../utils.js");
   return commandExists("claude");
 }

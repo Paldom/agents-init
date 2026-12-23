@@ -1,36 +1,6 @@
 import type { Tag } from "./tags.js";
 
 /**
- * CLI configuration options
- */
-export interface CliOptions {
-  /** Target directory (defaults to cwd) */
-  root: string;
-  /** Skip calling claude -p, use deterministic templates only */
-  noClaude: boolean;
-  /** Skip AGENTS.md generation */
-  noAgentsMd: boolean;
-  /** Skip skills installation */
-  noSkills: boolean;
-  /** Skip MCP configuration */
-  noMcp: boolean;
-  /** Skip subagent installation */
-  noSubagents: boolean;
-  /** Overwrite existing files */
-  force: boolean;
-  /** Preview changes without writing anything */
-  dryRun: boolean;
-  /** Path to custom catalog file */
-  catalog?: string;
-  /** Allow skills CLI telemetry (default off) */
-  telemetry: boolean;
-  /** Verbose logging */
-  verbose: boolean;
-  /** Non-interactive mode */
-  noInteractive: boolean;
-}
-
-/**
  * Result of repo analysis - information extracted from project files
  */
 export interface RepoProfile {
@@ -63,10 +33,8 @@ export interface RepoProfile {
   };
   /** Raw file listing (filtered by .gitignore) */
   files: string[];
-  /** Existing CLAUDE.md or AGENTS.md content */
-  existingDocs?: string;
-  /** Existing .mcp.json content */
-  existingMcpConfig?: McpConfig;
+  /** Script names from package.json (undefined when there is no package.json) */
+  scripts?: string[];
 }
 
 /**
@@ -90,6 +58,12 @@ export interface TaggingResult {
 }
 
 /**
+ * Catalog entries share one rule: `tags[0]` is the technology or role the entry
+ * is for. An entry is only selected when that tag was detected; the remaining
+ * tags just rank it against other candidates.
+ */
+
+/**
  * Skill catalog entry
  */
 export interface SkillCatalogEntry {
@@ -97,12 +71,12 @@ export interface SkillCatalogEntry {
   id: string;
   /** GitHub repo in owner/name form */
   repo: string;
-  /** The skill name to pass to `npx add-skill <repo> --skill "<skill>" -a claude-code -y` */
+  /** Commit the skill is installed from */
+  ref: string;
+  /** The skill name to pass to `npx skills add <repo>@<ref> --skill <skill>` */
   skill: string;
-  /** Tags from allowlist */
+  /** Tags from allowlist; the first one is required */
   tags: Tag[];
-  /** Optional notes */
-  notes?: string;
 }
 
 /**
@@ -111,14 +85,14 @@ export interface SkillCatalogEntry {
 export interface McpCatalogEntry {
   /** Unique key for this MCP server */
   key: string;
-  /** Registry search term to resolve server */
-  registrySearch: string;
-  /** Tags from allowlist */
+  /** Exactly what is written to .mcp.json. Packages carry a pinned version. */
+  server: McpServerConfig;
+  /** Vendor page that documents this server */
+  docs: string;
+  /** Tags from allowlist; the first one is required */
   tags: Tag[];
-  /** Required environment variables */
-  requiredEnv?: string[];
-  /** Optional notes */
-  notes?: string;
+  /** One-line description */
+  notes: string;
 }
 
 /**
@@ -127,23 +101,12 @@ export interface McpCatalogEntry {
 export interface SubagentCatalogEntry {
   /** Agent name (used as filename) */
   name: string;
-  /** Source information */
-  source: {
-    /** Installation type */
-    type: "plugin" | "github" | "inline";
-    /** Plugin name if type is plugin */
-    pluginName?: string;
-    /** GitHub repo if type is github */
-    repo?: string;
-    /** Path in repo if type is github */
-    path?: string;
-    /** Inline markdown content if type is inline */
-    content?: string;
-  };
-  /** Tags from allowlist */
+  /** Where the agent definition comes from */
+  source:
+    | { type: "github"; repo: string; ref: string; path: string }
+    | { type: "inline"; content: string };
+  /** Tags from allowlist; the first one is required */
   tags: Tag[];
-  /** Optional description */
-  description?: string;
 }
 
 /**
@@ -176,11 +139,9 @@ export interface SelectedItems {
 /**
  * MCP server configuration in .mcp.json
  */
-export interface McpServerConfig {
-  command: string;
-  args?: string[];
-  env?: Record<string, string>;
-}
+export type McpServerConfig =
+  | { command: string; args?: string[]; env?: Record<string, string> }
+  | { type: "http"; url: string; headers?: Record<string, string> };
 
 /**
  * .mcp.json file structure
@@ -190,57 +151,11 @@ export interface McpConfig {
 }
 
 /**
- * MCP Registry API response for a server
+ * One thing a run does, or would do in a dry run
  */
-export interface McpRegistryServer {
-  name: string;
-  description?: string;
-  repository?: string;
-  command?: string;
-  args?: string[];
-  env?: string[];
-}
-
-/**
- * Generation plan - what will be created/modified
- */
-export interface GenerationPlan {
-  /** Files to create */
-  filesToCreate: {
-    path: string;
-    content: string;
-    description: string;
-  }[];
-  /** Files to modify */
-  filesToModify: {
-    path: string;
-    diff: string;
-    description: string;
-  }[];
-  /** Commands to run */
-  commandsToRun: {
-    command: string;
-    description: string;
-  }[];
-  /** Selected skills */
-  skills: SelectionResult<SkillCatalogEntry>[];
-  /** Selected MCP servers */
-  mcp: SelectionResult<McpCatalogEntry>[];
-  /** Selected subagents */
-  subagents: SelectionResult<SubagentCatalogEntry>[];
-  /** Detected tags */
-  tags: TaggingResult;
-  /** Repo profile */
-  profile: RepoProfile;
-}
-
-/**
- * Debug/report output
- */
-export interface Report {
-  timestamp: string;
-  profile: RepoProfile;
-  tags: TaggingResult;
-  selections: SelectedItems;
-  plan: GenerationPlan;
+export interface Change {
+  action: "create" | "update" | "replace" | "keep" | "install" | "fail";
+  /** Path relative to the repository root, or the name of a skill */
+  target: string;
+  note?: string;
 }

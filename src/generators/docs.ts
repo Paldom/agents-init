@@ -1,12 +1,8 @@
-import { existsSync, renameSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  RepoProfile,
-  TaggingResult,
-  SelectedItems,
-  McpCatalogEntry,
-} from "../types.js";
-import { safeWriteFile, backupFile, runCommand, parseJsonSafe } from "../utils.js";
+import type { Change, RepoProfile, TaggingResult, SelectedItems } from "../types.js";
+import { readFileIfExists, runCommand, safeWriteFile, writeOwned } from "../utils.js";
+import { referencedEnvVars } from "./mcp.js";
 
 /**
  * Options for docs generation
@@ -22,7 +18,7 @@ export interface DocsGeneratorOptions {
   selections: SelectedItems;
   /** Use Claude for generation */
   useClaude: boolean;
-  /** Force overwrite */
+  /** Back up and replace an existing AGENTS.md */
   force: boolean;
   /** Dry run mode */
   dryRun: boolean;
@@ -30,131 +26,91 @@ export interface DocsGeneratorOptions {
   verbose?: boolean;
 }
 
-/**
- * Result of docs generation
- */
-export interface DocsGeneratorResult {
-  agentsMdPath: string;
-  agentsMdContent: string;
-  claudeMdPath: string;
-  claudeMdContent: string;
-  backupPaths: string[];
-}
+const AGENTS_IMPORT = "@AGENTS.md";
 
 /**
- * Generate AGENTS.md and CLAUDE.md files
+ * Create AGENTS.md, and make CLAUDE.md load it.
  *
- * Workflow:
- * 1. Generate full agent guidance content
- * 2. Write to AGENTS.md (backup existing)
- * 3. Write CLAUDE.md with just "@AGENTS.md" (backup existing)
+ * An existing AGENTS.md is kept unless `force` is set. An existing CLAUDE.md is
+ * never replaced: it only gets an import line when it has none.
  */
 export async function generateDocs(
   options: DocsGeneratorOptions
-): Promise<DocsGeneratorResult> {
-  const {
-    root,
-    profile,
-    tags,
-    selections,
-    useClaude,
-    force,
-    dryRun,
-    verbose = false,
-  } = options;
+): Promise<{ changes: Change[] }> {
+  const { root, profile, tags, selections, useClaude, force, dryRun, verbose = false } = options;
 
-  const log = verbose ? console.log.bind(console) : () => {};
+  const agentsPath = join(root, "AGENTS.md");
+  const claudePath = join(root, "CLAUDE.md");
 
-  const agentsMdPath = join(root, "AGENTS.md");
-  const claudeMdPath = join(root, "CLAUDE.md");
-  const backupPaths: string[] = [];
+  let content = "";
+  if (!dryRun && (force || !existsSync(agentsPath))) {
+    content =
+      (useClaude && (await generateAgentsMdWithClaude(root, profile, tags, selections, verbose))) ||
+      generateAgentsMdDeterministic(profile, tags, selections);
+  }
 
-  // Generate AGENTS.md content
-  let agentsMdContent: string;
+  // Many repositories link one file to the other. Look before AGENTS.md is written.
+  const sameFile =
+    existsSync(agentsPath) &&
+    existsSync(claudePath) &&
+    realpathSync(agentsPath) === realpathSync(claudePath);
+  const claudeIsLink = sameFile && lstatSync(claudePath).isSymbolicLink();
 
-  if (useClaude) {
-    log("Generating AGENTS.md content with Claude...");
-    agentsMdContent = await generateAgentsMdWithClaude(profile, tags, selections, verbose);
+  const { action } = writeOwned(agentsPath, content, { force, dryRun });
+  const changes: Change[] = [{ action, target: "AGENTS.md" }];
+
+  const claudeMd = readFileIfExists(claudePath);
+  if (claudeMd === null) {
+    if (!dryRun) safeWriteFile(claudePath, `${AGENTS_IMPORT}\n`);
+    changes.push({ action: "create", target: "CLAUDE.md", note: `imports ${AGENTS_IMPORT}` });
+  } else if (claudeIsLink || (sameFile && action === "keep") || /(^|\s)@(\.\/)?AGENTS\.md\b/.test(claudeMd)) {
+    changes.push({ action: "keep", target: "CLAUDE.md" });
   } else {
-    log("Generating AGENTS.md content deterministically...");
-    agentsMdContent = generateAgentsMdDeterministic(profile, tags, selections);
+    if (!dryRun) safeWriteFile(claudePath, `${AGENTS_IMPORT}\n\n${claudeMd}`);
+    changes.push({
+      action: "update",
+      target: "CLAUDE.md",
+      note: `adds ${AGENTS_IMPORT} at the top, keeps the rest`,
+    });
   }
 
-  // CLAUDE.md content is always just the reference
-  const claudeMdContent = "@AGENTS.md\n";
-
-  if (!dryRun) {
-    // Backup existing files if not forcing
-    if (!force) {
-      if (existsSync(agentsMdPath)) {
-        const backup = backupFile(agentsMdPath);
-        if (backup) backupPaths.push(backup);
-      }
-      if (existsSync(claudeMdPath)) {
-        const backup = backupFile(claudeMdPath);
-        if (backup) backupPaths.push(backup);
-      }
-    }
-
-    // Write AGENTS.md
-    safeWriteFile(agentsMdPath, agentsMdContent);
-    log(`Wrote ${agentsMdPath}`);
-
-    // Write CLAUDE.md
-    safeWriteFile(claudeMdPath, claudeMdContent);
-    log(`Wrote ${claudeMdPath}`);
-  }
-
-  return {
-    agentsMdPath,
-    agentsMdContent,
-    claudeMdPath,
-    claudeMdContent,
-    backupPaths,
-  };
+  return { changes };
 }
 
 /**
- * Generate AGENTS.md content using Claude
+ * Generate AGENTS.md content using Claude, or null when that does not work out
  */
 async function generateAgentsMdWithClaude(
+  root: string,
   profile: RepoProfile,
   tags: TaggingResult,
   selections: SelectedItems,
   verbose: boolean
-): Promise<string> {
+): Promise<string | null> {
   const prompt = buildAgentsMdPrompt(profile, tags, selections);
 
+  // Read-only tools: the repository may hold text that is not to be trusted
   const { stdout, stderr, exitCode } = await runCommand(
     "claude",
-    ["-p", prompt],
-    { timeout: 120000 }
+    ["-p", "--tools", "Read,Glob,Grep", "--output-format", "text", prompt],
+    { cwd: root, timeout: 5 * 60 * 1000 }
   );
 
-  if (exitCode !== 0) {
+  const content = stdout
+    .trim()
+    .replace(/^```(?:markdown|md)?\n/, "")
+    .replace(/\n```$/, "")
+    .trim();
+
+  // A question or an apology is not a document
+  if (exitCode !== 0 || !content.startsWith("#")) {
     if (verbose) {
-      console.error("Claude generation failed:", stderr);
+      console.error("Claude did not return a document, using the template:", stderr || content.slice(0, 200));
     }
-    // Fall back to deterministic
-    return generateAgentsMdDeterministic(profile, tags, selections);
+    return null;
   }
 
-  // Clean up Claude's response (remove any markdown code blocks if present)
-  let content = stdout.trim();
-  if (content.startsWith("```markdown")) {
-    content = content.slice(11);
-  }
-  if (content.startsWith("```md")) {
-    content = content.slice(5);
-  }
-  if (content.startsWith("```")) {
-    content = content.slice(3);
-  }
-  if (content.endsWith("```")) {
-    content = content.slice(0, -3);
-  }
-
-  return content.trim();
+  return `${content}\n`;
 }
 
 /**
@@ -165,39 +121,29 @@ function buildAgentsMdPrompt(
   tags: TaggingResult,
   selections: SelectedItems
 ): string {
-  const mcpEnvVars = selections.mcp
-    .flatMap((m) => m.entry.requiredEnv || [])
-    .filter((v, i, a) => a.indexOf(v) === i);
+  return `Write the AGENTS.md of the repository in the current directory. AI coding agents read it before they work here. Read the README, the manifest files, the CI workflows and a few source files first. State only what you found in the repository.
 
-  return `Generate an AGENTS.md file for this repository. This file provides guidance for AI coding assistants.
-
-REPO ANALYSIS:
+ANALYSIS SO FAR:
 - Languages: ${profile.languages.join(", ") || "not detected"}
 - Package managers: ${profile.packageManagers.join(", ") || "not detected"}
+- package.json scripts: ${profile.scripts?.join(", ") || "none"}
 - Frameworks: ${profile.frameworkHints.join(", ") || "not detected"}
 - Databases: ${profile.databaseHints.join(", ") || "not detected"}
 - Testing: ${profile.testingHints.join(", ") || "not detected"}
 - CI/CD: ${profile.cicdHints.join(", ") || "not detected"}
 - Monorepo: ${profile.directoryStructure.hasMonorepo ? "yes" : "no"}
 - Primary tags: ${tags.primary.join(", ") || "none"}
-- Role focus: ${tags.roles.join(", ") || "general"}
+- MCP servers in .mcp.json: ${selections.mcp.map((m) => m.entry.key).join(", ") || "none"}
 
-SELECTED MCP SERVERS: ${selections.mcp.map((m) => m.entry.key).join(", ") || "none"}
-REQUIRED ENV VARS: ${mcpEnvVars.join(", ") || "none"}
+SECTIONS, leaving out any that would be empty:
+1. Project overview (1-2 sentences)
+2. Project structure (the directories that matter)
+3. Commands (install, build, test, lint; only commands that exist)
+4. Conventions (what this code base does differently from common defaults)
+5. Testing (how to run all tests and a single one)
+6. MCP servers (one line each)
 
-SELECTED SUBAGENTS: ${selections.subagents.map((s) => s.entry.name).join(", ") || "none"}
-
-Generate a comprehensive AGENTS.md with these sections:
-1. Project Overview (1-2 sentences describing the project type)
-2. Tech Stack (list key technologies)
-3. Project Structure (describe important directories)
-4. Development Guidelines (coding standards, patterns)
-5. Testing (how to run tests, what frameworks are used)
-6. Commands (common npm/yarn/pnpm scripts)
-7. Environment Variables (list required env vars with descriptions)
-8. MCP Servers (brief note about configured servers, remind to review third-party servers)
-
-Keep it concise and actionable. Use markdown formatting. Do not include any preamble or explanation, just output the AGENTS.md content directly.`;
+Keep it short and specific. Leave out general advice that is true for any project. Output only the Markdown document, starting with "# AGENTS.md".`;
 }
 
 /**
@@ -208,126 +154,58 @@ function generateAgentsMdDeterministic(
   tags: TaggingResult,
   selections: SelectedItems
 ): string {
-  const lines: string[] = [];
+  const sections: [title: string, body: string][] = [
+    ["Project Overview", generateProjectDescription(profile, tags)],
+    ["Tech Stack", generateTechStack(profile)],
+    ["Project Structure", generateStructure(profile)],
+    ["Development Guidelines", generateGuidelines(profile)],
+    ["Commands", generateCommandsSection(profile)],
+    ["MCP Servers", generateMcpSection(selections)],
+  ];
 
-  // Header
-  lines.push("# AGENTS.md");
-  lines.push("");
-  lines.push("> AI-assisted development guidance for this repository");
-  lines.push("");
+  return [
+    "# AGENTS.md",
+    "Guidance for AI coding agents that work in this repository.",
+    ...sections.filter(([, body]) => body).map(([title, body]) => `## ${title}\n\n${body}`),
+    "---",
+    "*Generated by [agents-init](https://github.com/Paldom/agents-init). Edit it: a new run keeps your version.*",
+  ].join("\n\n") + "\n";
+}
 
-  // Project Overview
-  lines.push("## Project Overview");
-  lines.push("");
-  lines.push(generateProjectDescription(profile, tags));
-  lines.push("");
+function generateTechStack(profile: RepoProfile): string {
+  const rows: [string, string[]][] = [
+    ["Languages", profile.languages],
+    ["Frameworks", profile.frameworkHints],
+    ["Database/ORM", profile.databaseHints],
+    ["Testing", profile.testingHints.filter((hint) => hint !== "testing")],
+    ["Platform", profile.platformHints],
+  ];
+  return rows
+    .filter(([, values]) => values.length > 0)
+    .map(([label, values]) => `- **${label}:** ${values.join(", ")}`)
+    .join("\n");
+}
 
-  // Tech Stack
-  lines.push("## Tech Stack");
-  lines.push("");
-  if (profile.languages.length > 0) {
-    lines.push(`- **Languages:** ${profile.languages.join(", ")}`);
-  }
-  if (profile.frameworkHints.length > 0) {
-    lines.push(`- **Frameworks:** ${profile.frameworkHints.join(", ")}`);
-  }
-  if (profile.databaseHints.length > 0) {
-    lines.push(`- **Database/ORM:** ${profile.databaseHints.join(", ")}`);
-  }
-  if (profile.testingHints.length > 0) {
-    lines.push(`- **Testing:** ${profile.testingHints.join(", ")}`);
-  }
-  if (profile.platformHints.length > 0) {
-    lines.push(`- **Platform:** ${profile.platformHints.join(", ")}`);
-  }
-  lines.push("");
+function generateStructure({ directoryStructure: dirs }: RepoProfile): string {
+  return [
+    dirs.hasApps && "- `apps/`: applications",
+    dirs.hasPackages && "- `packages/`: shared packages",
+    dirs.hasSrc && "- `src/`: source code",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
-  // Project Structure
-  lines.push("## Project Structure");
-  lines.push("");
-  lines.push("```");
-  if (profile.directoryStructure.hasMonorepo) {
-    if (profile.directoryStructure.hasApps) {
-      lines.push("apps/           # Application packages");
-    }
-    if (profile.directoryStructure.hasPackages) {
-      lines.push("packages/       # Shared packages");
-    }
-  } else {
-    if (profile.directoryStructure.hasSrc) {
-      lines.push("src/            # Source code");
-    }
-  }
-  lines.push("```");
-  lines.push("");
-
-  // Development Guidelines
-  lines.push("## Development Guidelines");
-  lines.push("");
-  lines.push(generateGuidelines(profile, tags));
-  lines.push("");
-
-  // Testing
-  if (profile.testingHints.length > 0) {
-    lines.push("## Testing");
-    lines.push("");
-    lines.push(generateTestingSection(profile));
-    lines.push("");
-  }
-
-  // Commands
-  lines.push("## Commands");
-  lines.push("");
-  lines.push(generateCommandsSection(profile));
-  lines.push("");
-
-  // Environment Variables
-  const envVars = collectEnvVars(selections);
-  if (envVars.length > 0) {
-    lines.push("## Environment Variables");
-    lines.push("");
-    lines.push("The following environment variables may be required:");
-    lines.push("");
-    for (const envVar of envVars) {
-      lines.push(`- \`${envVar}\``);
-    }
-    lines.push("");
-    lines.push("Copy `.env.example` to `.env` and fill in the values.");
-    lines.push("");
-  }
-
-  // MCP Servers
-  if (selections.mcp.length > 0) {
-    lines.push("## MCP Servers");
-    lines.push("");
-    lines.push("This project is configured to use the following MCP servers:");
-    lines.push("");
-    for (const mcp of selections.mcp) {
-      lines.push(`- **${mcp.entry.key}**: ${mcp.entry.notes || "No description"}`);
-    }
-    lines.push("");
-    lines.push("> **Note:** Review third-party MCP servers before enabling them in your environment.");
-    lines.push("");
-  }
-
-  // Subagents
-  if (selections.subagents.length > 0) {
-    lines.push("## Available Subagents");
-    lines.push("");
-    lines.push("The following specialized subagents are available in `.claude/agents/`:");
-    lines.push("");
-    for (const subagent of selections.subagents) {
-      lines.push(`- **${subagent.entry.name}**: ${subagent.entry.description || "Specialized assistant"}`);
-    }
-    lines.push("");
-  }
-
-  // Footer
-  lines.push("---");
-  lines.push("");
-  lines.push("*Generated by [agents-init](https://github.com/Paldom/agents-init)*");
-
-  return lines.join("\n");
+function generateMcpSection(selections: SelectedItems): string {
+  if (selections.mcp.length === 0) return "";
+  const envVars = referencedEnvVars(selections.mcp.map((m) => m.entry.server));
+  return [
+    "Configured in `.mcp.json`:",
+    selections.mcp.map((m) => `- **${m.entry.key}**: ${m.entry.notes}`).join("\n"),
+    ...(envVars.length > 0
+      ? [`They read these environment variables: ${envVars.map((v) => `\`${v}\``).join(", ")}.`]
+      : []),
+  ].join("\n\n");
 }
 
 /**
@@ -387,136 +265,54 @@ function generateProjectDescription(
 /**
  * Generate development guidelines
  */
-function generateGuidelines(profile: RepoProfile, tags: TaggingResult): string {
+function generateGuidelines(profile: RepoProfile): string {
   const guidelines: string[] = [];
 
-  // TypeScript guidelines
   if (profile.languages.includes("typescript")) {
-    guidelines.push("- Use TypeScript with strict mode enabled");
     guidelines.push("- Prefer explicit types over `any`");
   }
-
-  // React guidelines
   if (profile.frameworkHints.includes("react")) {
     guidelines.push("- Use functional components with hooks");
-    guidelines.push("- Keep components small and focused");
   }
-
-  // Testing guidelines
   if (profile.testingHints.length > 0) {
     guidelines.push("- Write tests for new features and bug fixes");
-    guidelines.push("- Maintain test coverage for critical paths");
   }
-
-  // Code quality
-  if (profile.devDependencies.some((d) => d.includes("eslint"))) {
-    guidelines.push("- Run linter before committing");
+  if (profile.scripts?.includes("lint")) {
+    guidelines.push("- Run the linter before committing");
   }
-  if (profile.devDependencies.some((d) => d.includes("prettier"))) {
+  if (profile.devDependencies.includes("prettier")) {
     guidelines.push("- Format code with Prettier");
   }
-
-  // Default guidelines
-  if (guidelines.length === 0) {
-    guidelines.push("- Follow existing code patterns and conventions");
-    guidelines.push("- Write clear, self-documenting code");
-    guidelines.push("- Add comments for complex logic");
-  }
+  guidelines.push("- Follow the patterns and conventions of the surrounding code");
 
   return guidelines.join("\n");
 }
 
-/**
- * Generate testing section
- */
-function generateTestingSection(profile: RepoProfile): string {
-  const lines: string[] = [];
-
-  if (profile.testingHints.includes("vitest")) {
-    lines.push("Run tests with Vitest:");
-    lines.push("");
-    lines.push("```bash");
-    lines.push("npm run test");
-    lines.push("```");
-  } else if (profile.testingHints.includes("jest")) {
-    lines.push("Run tests with Jest:");
-    lines.push("");
-    lines.push("```bash");
-    lines.push("npm test");
-    lines.push("```");
-  } else if (profile.testingHints.includes("pytest")) {
-    lines.push("Run tests with pytest:");
-    lines.push("");
-    lines.push("```bash");
-    lines.push("pytest");
-    lines.push("```");
-  }
-
-  if (profile.testingHints.includes("playwright")) {
-    lines.push("");
-    lines.push("Run E2E tests with Playwright:");
-    lines.push("");
-    lines.push("```bash");
-    lines.push("npx playwright test");
-    lines.push("```");
-  } else if (profile.testingHints.includes("cypress")) {
-    lines.push("");
-    lines.push("Run E2E tests with Cypress:");
-    lines.push("");
-    lines.push("```bash");
-    lines.push("npx cypress run");
-    lines.push("```");
-  }
-
-  return lines.join("\n");
-}
+/** package.json scripts worth telling an agent about, with a description */
+const KNOWN_SCRIPTS: Record<string, string> = {
+  dev: "Start the development server",
+  start: "Start the application",
+  build: "Build",
+  test: "Run the tests",
+  "test:e2e": "Run the end-to-end tests",
+  lint: "Lint",
+  typecheck: "Check types",
+  format: "Format",
+};
 
 /**
- * Generate commands section
+ * Generate commands section, from scripts that exist in package.json
  */
 function generateCommandsSection(profile: RepoProfile): string {
+  if (!profile.scripts) return "";
+
   const pm = profile.packageManagers[0] || "npm";
-  const run = pm === "npm" ? "npm run" : pm;
+  const commands: [string, string][] = [
+    ["Install dependencies", `${pm} install`],
+    ...Object.entries(KNOWN_SCRIPTS)
+      .filter(([script]) => profile.scripts?.includes(script))
+      .map(([script, label]): [string, string] => [label, `${pm} run ${script}`]),
+  ];
 
-  const lines: string[] = [];
-  lines.push("```bash");
-  lines.push(`# Install dependencies`);
-  lines.push(`${pm} install`);
-  lines.push("");
-  lines.push(`# Start development server`);
-  lines.push(`${run} dev`);
-  lines.push("");
-  lines.push(`# Build for production`);
-  lines.push(`${run} build`);
-
-  if (profile.testingHints.length > 0) {
-    lines.push("");
-    lines.push(`# Run tests`);
-    lines.push(`${run} test`);
-  }
-
-  if (profile.devDependencies.some((d) => d.includes("eslint"))) {
-    lines.push("");
-    lines.push(`# Lint code`);
-    lines.push(`${run} lint`);
-  }
-
-  lines.push("```");
-
-  return lines.join("\n");
-}
-
-/**
- * Collect required environment variables from selections
- */
-function collectEnvVars(selections: SelectedItems): string[] {
-  const envVars = new Set<string>();
-
-  for (const mcp of selections.mcp) {
-    for (const envVar of mcp.entry.requiredEnv || []) {
-      envVars.add(envVar);
-    }
-  }
-
-  return Array.from(envVars).sort();
+  return `\`\`\`bash\n${commands.map(([label, command]) => `# ${label}\n${command}`).join("\n\n")}\n\`\`\``;
 }

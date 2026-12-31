@@ -7,8 +7,8 @@
  * hosted MCP endpoint does not answer like one.
  */
 
-import { getMcpCatalog, getSkillsCatalog, getSubagentsCatalog } from "../src/catalog/index.js";
-import { SKILLS_CLI } from "../src/generators/index.js";
+import { MCP_CATALOG, SKILLS_CATALOG } from "../src/catalog/index.js";
+import { SKILLS_CLI } from "../src/generators/skills.js";
 import type { McpServerConfig } from "../src/types.js";
 
 const INITIALIZE = JSON.stringify({
@@ -90,17 +90,12 @@ const checks: [name: string, check: () => Promise<string | null>][] = [
 ];
 const repos = new Set<string>();
 
-for (const { key, server } of getMcpCatalog()) {
+for (const { key, server } of MCP_CATALOG) {
   checks.push([`mcp ${key}`, () => checkServer(server)]);
 }
-for (const { repo, ref, skill } of getSkillsCatalog()) {
+for (const { repo, ref, path, skill } of SKILLS_CATALOG) {
   repos.add(repo);
-  checks.push([`skill ${skill}`, () => checkFile(repo, ref, `skills/${skill}/SKILL.md`)]);
-}
-for (const { name, source } of getSubagentsCatalog()) {
-  if (source.type !== "github") continue;
-  repos.add(source.repo);
-  checks.push([`subagent ${name}`, () => checkFile(source.repo, source.ref, source.path)]);
+  checks.push([`skill ${skill}`, () => checkFile(repo, ref, `${path}/SKILL.md`)]);
 }
 for (const repo of repos) {
   checks.push([`repository ${repo}`, () => checkRepo(repo)]);

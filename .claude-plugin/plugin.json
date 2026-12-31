@@ -1,6 +1,6 @@
 {
   "name": "agents-init",
-  "description": "Set up a repository for AI coding agents: AGENTS.md, CLAUDE.md, MCP servers, subagents and skills. Preview first, then apply.",
+  "description": "Set up a repository for AI coding agents: AGENTS.md, CLAUDE.md, MCP servers and vendor skills. Preview first, then apply.",
   "author": {
     "name": "dpal"
   },

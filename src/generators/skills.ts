@@ -1,20 +1,14 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Change, SelectionResult, SkillCatalogEntry } from "../types.js";
+import type { Change, Match, SkillCatalogEntry } from "../types.js";
 import { runCommand } from "../utils.js";
 
 /** The skills CLI, at a version that was tried with the pinned catalog. */
-export const SKILLS_CLI = "skills@1.12.2";
+export const SKILLS_CLI = "skills@1.13.1";
 
-/**
- * Options for skill installation
- */
-export interface SkillInstallerOptions {
-  /** Root directory */
+export interface SkillsOptions {
   root: string;
-  /** Selected skills */
-  selections: SelectionResult<SkillCatalogEntry>[];
-  /** Dry run mode */
+  skills: Match<SkillCatalogEntry>[];
   dryRun: boolean;
   /** Allow telemetry of the skills CLI */
   telemetry: boolean;
@@ -26,17 +20,13 @@ export interface SkillInstallerOptions {
  * that is already there is kept, also with --force: delete its folder to get it
  * again, or use `npx skills update`.
  */
-export async function installSkills(
-  options: SkillInstallerOptions
-): Promise<{ changes: Change[] }> {
-  const { root, selections, dryRun, telemetry } = options;
-  const isInstalled = (name: string) =>
-    existsSync(join(root, ".claude", "skills", name, "SKILL.md"));
+export async function installSkills(options: SkillsOptions): Promise<Change[]> {
+  const { root, skills, dryRun, telemetry } = options;
+  const isInstalled = (name: string) => existsSync(join(root, ".claude", "skills", name, "SKILL.md"));
 
   const changes: Change[] = [];
   const sources = new Map<string, string[]>();
-
-  for (const { entry } of selections) {
+  for (const { entry } of skills) {
     const target = `.claude/skills/${entry.skill}`;
     if (isInstalled(entry.skill)) {
       changes.push({ action: "keep", target });
@@ -51,23 +41,9 @@ export async function installSkills(
   for (const [source, names] of sources) {
     const { exitCode, stderr } = await runCommand(
       "npx",
-      [
-        "-y",
-        SKILLS_CLI,
-        "add",
-        source,
-        ...names.flatMap((name) => ["--skill", name]),
-        "--agent",
-        "claude-code",
-        "--yes",
-      ],
-      {
-        cwd: root,
-        env: telemetry ? {} : { DISABLE_TELEMETRY: "1" },
-        timeout: 5 * 60 * 1000,
-      }
+      ["-y", SKILLS_CLI, "add", source, ...names.flatMap((name) => ["--skill", name]), "--agent", "claude-code", "--yes"],
+      { cwd: root, env: telemetry ? {} : { DISABLE_TELEMETRY: "1" }, timeout: 5 * 60 * 1000 }
     );
-
     for (const name of names) {
       const ok = exitCode === 0 && isInstalled(name);
       changes.push({
@@ -77,6 +53,5 @@ export async function installSkills(
       });
     }
   }
-
-  return { changes };
+  return changes;
 }

@@ -18,30 +18,37 @@ const COLORS = {
   fail: "red",
 } as const;
 
+const gray = (text: string) => styleText("gray", text);
+
 function printChanges(changes: Change[]): void {
   for (const { action, target, note } of changes) {
-    const label = styleText(COLORS[action], action.padEnd(8));
-    console.log(`  ${label}${target}${note ? styleText("gray", `  ${note}`) : ""}`);
+    console.log(`  ${styleText(COLORS[action], action.padEnd(8))}${target}${note ? gray(`  ${note}`) : ""}`);
   }
 }
 
-function printPlan({ tags, useClaude, options, selections, changes }: Plan): void {
-  console.log(`Detected: ${tags.primary.join(", ") || "nothing specific"}`);
-  if (selections.mcp.length > 0) {
-    console.log("\nMCP servers:");
-    for (const { entry } of selections.mcp) {
+function printPlan({ mcp, skills, changes, notes }: Plan): void {
+  const suggestions = [
+    ...mcp.map(({ entry, because }) => {
       const { server } = entry;
       const origin = "url" in server ? server.url : [server.command, ...(server.args ?? [])].join(" ");
-      console.log(`  ${entry.key.padEnd(15)} ${styleText("gray", origin)}`);
-    }
+      return ["MCP", entry.key, because, origin];
+    }),
+    ...skills.map(({ entry, because }) => [
+      "skill",
+      entry.skill,
+      because,
+      `https://github.com/${entry.repo}/tree/${entry.ref.slice(0, 10)}/${entry.path}`,
+    ]),
+  ];
+  if (suggestions.length === 0) {
+    console.log("No MCP server or skill in the catalog fits this repository.");
+  }
+  for (const [kind, name, because, origin] of suggestions) {
+    console.log(`${kind.padEnd(6)}${name}, because of ${because}\n      ${gray(origin)}`);
   }
   console.log("\nChanges:");
   printChanges(changes);
-  if (useClaude && changes.some((c) => c.target === "AGENTS.md" && c.action !== "keep")) {
-    console.log(styleText("gray", "\nAGENTS.md is written with your Claude Code login (--no-claude for a template)."));
-  } else if (!useClaude && !options.noClaude) {
-    console.log(styleText("gray", "\nClaude CLI not found: AGENTS.md comes from a template."));
-  }
+  for (const note of notes) console.log(styleText("yellow", `\n${note}`));
 }
 
 async function confirm(question: string): Promise<boolean> {
@@ -60,10 +67,8 @@ interface CliFlags {
   agentsMd: boolean;
   skills: boolean;
   mcp: boolean;
-  subagents: boolean;
   force: boolean;
   telemetry: boolean;
-  verbose: boolean;
 }
 
 async function run(root: string | undefined, flags: CliFlags): Promise<void> {
@@ -71,14 +76,12 @@ async function run(root: string | undefined, flags: CliFlags): Promise<void> {
 
   const plan = await createPlan({
     root,
-    noClaude: !flags.claude,
+    claude: flags.claude,
     noAgentsMd: !flags.agentsMd,
     noSkills: !flags.skills,
     noMcp: !flags.mcp,
-    noSubagents: !flags.subagents,
     force: flags.force,
     telemetry: flags.telemetry,
-    verbose: flags.verbose,
   });
   printPlan(plan);
 
@@ -94,7 +97,7 @@ async function run(root: string | undefined, flags: CliFlags): Promise<void> {
     }
   }
 
-  console.log("\nApplying. Skills and AGENTS.md can take a few minutes...");
+  console.log("\nApplying. Skills can take a few minutes...");
   const changes = await applyPlan(plan);
   const failed = changes.filter((c) => c.action === "fail");
   const kept = changes.filter((c) => c.action === "keep");
@@ -106,26 +109,24 @@ async function run(root: string | undefined, flags: CliFlags): Promise<void> {
   }
 
   console.log("\nNext:");
-  console.log("  1. Read the diff. Skills and agents are third-party instructions.");
+  console.log("  1. Read the diff. Skills are instructions that your agent follows.");
   console.log("  2. Export the variables listed in .env.example.mcp, if there are any.");
   console.log("  3. Start claude here, approve the MCP servers you want, and sign in with /mcp.");
 }
 
 await new Command()
   .name("agents-init")
-  .description("Set up a repository for AI coding agents: AGENTS.md, MCP servers, subagents and skills")
+  .description("Set up a repository for AI coding agents: AGENTS.md, MCP servers and skills")
   .version(version)
   .argument("[root]", "Target directory (defaults to current directory)")
   .option("--dry-run", "Show what would change without writing anything", false)
   .option("--no-interactive", "Apply without asking (for CI)")
-  .option("--no-claude", "Do not call the Claude CLI, use templates only")
+  .option("--claude", "Let the Claude CLI write AGENTS.md, with your login", false)
   .option("--no-agents-md", "Skip AGENTS.md and CLAUDE.md")
   .option("--no-skills", "Skip skills installation")
   .option("--no-mcp", "Skip MCP configuration")
-  .option("--no-subagents", "Skip subagent installation")
   .option("--force", "Back up and replace files that already exist", false)
   .option("--telemetry", "Allow telemetry of the skills CLI (off by default)", false)
-  .option("-v, --verbose", "Verbose logging", false)
   .action(run)
   .parseAsync()
   .catch((error: unknown) => {

@@ -2,32 +2,36 @@
 "agents-init": major
 ---
 
-Safer and pinned: no more guessed packages, no more overwritten files
+Direct matching, skills from the vendor, and no more overwritten files
 
-**Security**
+**If you used 1.x**
 
-- MCP servers come from a checked catalog of 34 vendor servers. Before, the tool searched a registry endpoint that no longer exists and then guessed a package name: 104 of 113 servers pointed to npm packages that do not exist, and 6 more to deprecated ones. If you used 1.x, check the `@modelcontextprotocol/server-*` and `@anthropic/*` entries it left in your `.mcp.json` and remove those you do not recognise.
-- Packages, Docker images, skills and subagents are pinned to an exact version or commit.
-- `--dry-run` writes nothing. It used to write `.claude/agents-init.report.json`, which contained your whole `.mcp.json`, secrets included. Delete that file if you have it.
-- The telemetry opt-out works again. The skills CLI had stopped reading the variable that was set.
-- Offensive security skills and a skill that turns off permission checks are no longer in the catalog.
+- Delete `.claude/agents-init.report.json`. Every run wrote your whole `.mcp.json` into it, secrets included, also with `--dry-run`. If the file was committed or shared, replace those secrets.
+- Check `.mcp.json`. Of the 113 npm packages that 1.x could add, 104 do not exist and 6 are deprecated. Remove the ones you do not recognise.
+
+**Suggestions**
+
+- An MCP server or skill is suggested only when a dependency or a file proves that the repository uses the product, and the plan names that proof. A plain Express app used to get 26 items and now gets none.
+- Skills come from the vendor of the tool, at a pinned commit: Vercel, Angular, Prisma, Stripe, Supabase, Playwright, Cloudflare, FastAPI, Flutter, Databricks and HashiCorp. At most five are installed.
+- Python and Flutter dependencies are read, and npm, pnpm and uv workspaces.
+- MCP servers come from a checked list of 29 vendor servers. Before, the tool searched a registry address that no longer exists and then guessed a package name.
+- Packages and Docker images have an exact version.
 
 **Breaking**
 
 - Existing files are kept. AGENTS.md is only replaced with `--force`, CLAUDE.md only gets an `@AGENTS.md` line, `.mcp.json` is merged, and a `.mcp.json` that cannot be parsed is left alone.
-- `--force` keeps a backup, in `.agents-init-backup/`, which git ignores.
+- `--force` keeps a backup in `.agents-init-backup/`, which git ignores.
 - The command asks before it writes when it runs in a terminal. Use `--no-interactive` to skip the question.
 - It exits with 1 when a step failed.
+- Subagents are gone, and so are the `/agents-init` and `/scaffold` commands it wrote into `.claude/commands/`. Files that are already installed stay. Old copies of `/agents-init` call the latest version with options that no longer exist, so delete them.
+- Claude is only called with the new option `--claude`, to write AGENTS.md. `--no-claude`, `--no-subagents`, `--verbose` and `--catalog` are gone.
 - Node.js 22.20 or newer is required.
-- `--catalog` is gone. It never had an effect.
-- API: `agentsInit()` returns `changes` instead of `files`, `backups` and `skillsInstalled`. `resolveMcpServer` and `clearRegistryCache` are gone. `createPlan` and `applyPlan` are new.
+- API: `createPlan` and `applyPlan` replace `agentsInit` and `analyzeRepository`. The catalogs are `MCP_CATALOG` and `SKILLS_CATALOG`. Removed: `analyzeRepo`, `tagRepo`, `isClaudeAvailable`, `selectItems`, `explainSelection`, `filterExisting`, `TAGS`, `TAG_CATEGORIES`, `isValidTag`, `filterValidTags`, the `getCombinedCatalog`, `getSkillsCatalog`, `getMcpCatalog` and `getSubagentsCatalog` functions, `resolveMcpServer`, `clearRegistryCache`, and the functions that wrote single files.
 
 **Fixed**
 
-- Something is only selected when the repository uses it. A plain Express app used to get MySQL, SQLite and MongoDB servers and a blockchain developer.
-- Subagents are the real definitions from VoltAgent's collection. Before, they were placeholder texts.
-- AGENTS.md lists only scripts that exist in package.json, and no npm commands for projects without one.
-- Technology detection with the Claude CLI works. Its answer was never parsed.
-- Skills are installed in one call instead of one clone per skill, which ran into the timeout.
-- The `/scaffold` command is no longer written.
-- Two runtime dependencies instead of eight.
+- `--dry-run` writes nothing.
+- AGENTS.md lists only commands that exist.
+- A file that cannot be read is reported, and no longer treated as missing.
+- The telemetry opt-out of the skills CLI works again.
+- Skills are installed in one call per repository instead of one clone per skill, which ran into the timeout.

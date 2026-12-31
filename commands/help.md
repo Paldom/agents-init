@@ -10,8 +10,7 @@ agents-init looks at a repository and sets up what fits it:
 
 - **AGENTS.md**, and a CLAUDE.md that imports it
 - **.mcp.json** with MCP servers for products the repository uses
-- **Subagents** in `.claude/agents/`
-- **Skills** in `.claude/skills/`
+- **Skills** in `.claude/skills/`, published by the vendor of a tool the repository uses
 
 Files that already exist are kept.
 
@@ -24,8 +23,8 @@ Files that already exist are kept.
 The same from a terminal:
 
 ```bash
-npx agents-init@latest --dry-run   # preview
-npx agents-init@latest             # asks before it writes
+npx agents-init@2 --dry-run   # preview
+npx agents-init@2             # asks before it writes
 ```
 
 More: https://github.com/Paldom/agents-init

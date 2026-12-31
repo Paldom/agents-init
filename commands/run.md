@@ -12,13 +12,13 @@ disable-model-invocation: true
 2. If there was no preview in this conversation, run one, show it, and wait for a clear yes:
 
    ```bash
-   npx -y agents-init@latest --dry-run $ARGUMENTS
+   npx -y agents-init@2 --dry-run $ARGUMENTS
    ```
 
 3. Apply. Installing skills can take a few minutes, so allow a 10 minute timeout:
 
    ```bash
-   npx -y agents-init@latest --no-interactive $ARGUMENTS
+   npx -y agents-init@2 --no-interactive $ARGUMENTS
    ```
 
 4. Run `git status --short` again and report:
@@ -26,7 +26,7 @@ disable-model-invocation: true
    - every line marked `fail`, with its reason
 
 5. Tell the user what is left for them:
-   - read the diff before committing; skills and subagents are third-party instructions
+   - read the diff before committing; skills are third-party instructions
    - export the variables named in `.env.example.mcp` in the shell that starts Claude Code,
      which does not read `.env`
    - restart Claude Code, approve the MCP servers they want, and sign in with `/mcp`
@@ -37,7 +37,6 @@ disable-model-invocation: true
 |------|--------|
 | `--no-agents-md` | Leave out AGENTS.md and CLAUDE.md |
 | `--no-mcp` | Leave out `.mcp.json` |
-| `--no-subagents` | Leave out subagents |
 | `--no-skills` | Leave out skills |
-| `--no-claude` | Use a template for AGENTS.md instead of calling Claude |
+| `--claude` | Let the Claude CLI write AGENTS.md instead of using a template |
 | `--force` | Back up and replace files that already exist. Only when the user asks for it |

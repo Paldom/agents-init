@@ -62,9 +62,6 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Validate catalogs
-        run: npm run catalog:lint
-
       # The catalog names packages and servers that others control. Look again
       # before publishing it.
       - name: Check catalogs against live sources

@@ -1,40 +1,26 @@
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  Change,
-  McpConfig,
-  McpServerConfig,
-  McpCatalogEntry,
-  SelectionResult,
-} from "../types.js";
-import { safeWriteFile, parseJsonSafe } from "../utils.js";
+import type { Change, Match, McpCatalogEntry, McpConfig, McpServerConfig } from "../types.js";
+import { readFileIfExists, safeWriteFile } from "../utils.js";
 
-/**
- * Options for MCP config generation
- */
-export interface McpGeneratorOptions {
-  /** Root directory */
+export interface McpOptions {
   root: string;
-  /** Selected MCP servers */
-  selections: SelectionResult<McpCatalogEntry>[];
+  mcp: Match<McpCatalogEntry>[];
   /** Replace servers that are already configured under the same name */
   force: boolean;
-  /** Dry run mode */
   dryRun: boolean;
-}
-
-/**
- * Result of MCP config generation
- */
-export interface McpGeneratorResult {
-  mcpConfig: McpConfig;
-  addedServers: string[];
-  skippedServers: string[];
-  changes: Change[];
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+function parse(text: string): McpConfig | null {
+  try {
+    const config: unknown = JSON.parse(text);
+    return isObject(config) && isObject(config.mcpServers ?? {}) ? (config as McpConfig) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Add the selected servers to .mcp.json.
@@ -42,67 +28,42 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  * Servers and top-level keys that are already there are kept. A file that
  * cannot be parsed is reported and left alone.
  */
-export async function generateMcpConfig(
-  options: McpGeneratorOptions
-): Promise<McpGeneratorResult> {
-  const { root, selections, force, dryRun } = options;
+export function generateMcpConfig(options: McpOptions): { config: McpConfig; changes: Change[] } {
+  const { root, mcp, force, dryRun } = options;
   const target = ".mcp.json";
-  const mcpJsonPath = join(root, target);
-  const exists = existsSync(mcpJsonPath);
+  const path = join(root, target);
 
-  let existing: McpConfig = {};
-  if (exists) {
-    const parsed = parseJsonSafe<unknown>(readFileSync(mcpJsonPath, "utf-8"));
-    if (!isObject(parsed) || !isObject(parsed.mcpServers ?? {})) {
-      return {
-        mcpConfig: {},
-        addedServers: [],
-        skippedServers: [],
-        changes: [{ action: "fail", target, note: "not valid JSON, left unchanged" }],
-      };
-    }
-    existing = parsed as McpConfig;
+  const text = readFileIfExists(path);
+  const existing = text === null ? {} : parse(text);
+  if (existing === null) {
+    return { config: {}, changes: [{ action: "fail", target, note: "not valid JSON, left unchanged" }] };
   }
 
   const current = existing.mcpServers ?? {};
   const added: Record<string, McpServerConfig> = {};
-  const skippedServers: string[] = [];
-
-  for (const { entry } of selections) {
-    if (Object.hasOwn(current, entry.key) && !force) {
-      skippedServers.push(entry.key);
-    } else {
-      added[entry.key] = entry.server;
-    }
+  const kept: string[] = [];
+  for (const { entry } of mcp) {
+    if (Object.hasOwn(current, entry.key) && !force) kept.push(entry.key);
+    else added[entry.key] = entry.server;
   }
 
-  const addedServers = Object.keys(added);
-  const mcpConfig: McpConfig = { ...existing, mcpServers: { ...current, ...added } };
-  const replaces = addedServers.some((key) => Object.hasOwn(current, key));
+  const config: McpConfig = { ...existing, mcpServers: { ...current, ...added } };
+  const names = Object.keys(added);
   const changes: Change[] = [];
-
-  if (addedServers.length > 0) {
-    if (!dryRun) {
-      safeWriteFile(mcpJsonPath, JSON.stringify(mcpConfig, null, 2) + "\n", {
-        // Adding keys loses nothing, so only a replacement needs a backup
-        backup: replaces,
-      });
-    }
+  if (names.length > 0) {
+    // Adding keys loses nothing, so only a replacement needs a backup
+    const replaces = names.some((name) => Object.hasOwn(current, name));
+    if (!dryRun) safeWriteFile(path, JSON.stringify(config, null, 2) + "\n", { backup: replaces });
     changes.push({
-      action: replaces ? "replace" : exists ? "update" : "create",
+      action: replaces ? "replace" : text === null ? "create" : "update",
       target,
-      note: addedServers.join(", "),
+      note: names.join(", "),
     });
   }
-  if (skippedServers.length > 0) {
-    changes.push({
-      action: "keep",
-      target,
-      note: `already configured: ${skippedServers.join(", ")}`,
-    });
+  if (kept.length > 0) {
+    changes.push({ action: "keep", target, note: `already configured: ${kept.join(", ")}` });
   }
-
-  return { mcpConfig, addedServers, skippedServers, changes };
+  return { config, changes };
 }
 
 /**
@@ -112,17 +73,4 @@ export async function generateMcpConfig(
 export function referencedEnvVars(config: unknown): string[] {
   const names = JSON.stringify(config ?? {}).matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}/g);
   return [...new Set([...names].map((match) => match[1]))].sort();
-}
-
-/**
- * Get list of currently configured MCP servers
- */
-export function getConfiguredMcpServers(root: string): string[] {
-  const mcpJsonPath = join(root, ".mcp.json");
-  if (!existsSync(mcpJsonPath)) {
-    return [];
-  }
-
-  const config = parseJsonSafe<McpConfig>(readFileSync(mcpJsonPath, "utf-8"));
-  return Object.keys(config?.mcpServers ?? {});
 }

@@ -38,9 +38,6 @@ jobs:
       - name: Run TypeScript check
         run: npm run typecheck
 
-      - name: Validate catalogs
-        run: npm run catalog:lint
-
   test:
     name: Test (Node ${{ matrix.node-version }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}

@@ -1,7 +1,7 @@
 {
   "name": "agents-init",
   "version": "1.0.2",
-  "description": "Set up a repository for AI coding agents in one command: AGENTS.md, CLAUDE.md, MCP servers, subagents and skills, picked from a pinned catalog",
+  "description": "Set up a repository for AI coding agents in one command: AGENTS.md, CLAUDE.md, and the MCP servers and vendor skills that its dependencies ask for",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -30,11 +30,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "catalog:lint": "node --import tsx scripts/catalog-lint.ts",
     "catalog:live": "node --import tsx scripts/catalog-live.ts",
     "pack:verify": "node scripts/verify-pack.js",
     "smoke:esm": "node -e \"import('agents-init').then(m => console.log('ESM import OK:', Object.keys(m)))\"",
-    "prepublishOnly": "npm run build && npm run test && npm run catalog:lint",
+    "prepublishOnly": "npm run build && npm run test",
     "changeset": "changeset",
     "version": "changeset version",
     "release": "npm view \"agents-init@$npm_package_version\" version >/dev/null 2>&1 || { npm publish --provenance --access public && git tag \"v$npm_package_version\" && echo \"New tag: agents-init@$npm_package_version\"; }"
@@ -47,7 +46,6 @@
     "mcp",
     "model-context-protocol",
     "skills",
-    "subagents",
     "ai",
     "llm",
     "init",
@@ -77,7 +75,8 @@
   "sideEffects": false,
   "dependencies": {
     "commander": "^15.1.0",
-    "ignore": "^7.0.18"
+    "smol-toml": "^1.9.1",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.1",

@@ -1,139 +1,106 @@
-import type { Tag } from "../tags.js";
 import type { SkillCatalogEntry } from "../types.js";
 
 /**
- * Skills catalog.
+ * Skills that the vendor of a tool publishes for it.
  *
- * Skills run with the agent's permissions, so every install is pinned to one
- * commit. When you move SKILLS_REF, read the diff of the listed skills first,
- * then run `npm run catalog:live`.
+ * A skill is an instruction that an agent follows with the permissions of its
+ * user, so the vendor's name is not enough. To add one, or to move `ref`:
+ *   - read SKILL.md and the files next to it at that commit
+ *   - use rules in `when` that prove the repository uses the tool
+ *   - add a sample to test/match.test.ts
  *
- * The first tag must prove that the repository needs the skill.
+ * `npm run catalog:live` checks that every skill exists at its commit.
  */
-export const SKILLS_REPO = "sickn33/agentic-awesome-skills";
-export const SKILLS_REF = "6cf6489aed742ba0a0e42d15b2ebdc35a0af5cc7"; // 2026-12-23
-
-const skill = (name: string, tags: Tag[]): SkillCatalogEntry => ({
-  id: `${SKILLS_REPO}/${name}`,
-  repo: SKILLS_REPO,
-  ref: SKILLS_REF,
-  skill: name,
-  tags,
-});
-
-export const SKILLS_CATALOG_SEED: SkillCatalogEntry[] = [
-  // Languages and runtimes
-  skill("typescript-expert", ["typescript", "javascript", "node"]),
-  skill("javascript-mastery", ["javascript"]),
-  skill("nodejs-best-practices", ["node", "backend", "api", "javascript"]),
-  skill("bun-development", ["bun", "javascript", "typescript"]),
-  skill("python-patterns", ["python", "backend", "api"]),
-
-  // Frontend
-  skill("frontend-design", ["frontend", "ui", "ux", "frontend-developer"]),
-  skill("frontend-dev-guidelines", ["frontend", "ui", "frontend-developer"]),
-  skill("web-design-guidelines", ["frontend", "a11y", "ui", "ux"]),
-  skill("react-best-practices", ["react", "next", "performance", "frontend"]),
-  skill("react-patterns", ["react", "frontend", "ui"]),
-  skill("react-ui-patterns", ["react", "frontend", "ui"]),
-  skill("nextjs-best-practices", ["next", "react", "frontend"]),
-  skill("tailwind-patterns", ["tailwind", "css", "frontend", "ui"]),
-  skill("ui-ux-pro-max", ["design-system", "ui", "ux"]),
-  skill("core-components", ["design-system", "frontend", "ui"]),
-  skill("mobile-design", ["mobile-developer", "android", "ios", "ui"]),
-  skill("i18n-localization", ["i18n", "frontend"]),
-
-  // Backend and APIs
-  skill("nestjs-expert", ["nestjs", "node", "typescript", "backend"]),
-  skill("backend-dev-guidelines", ["express", "backend", "node", "typescript"]),
-  skill("api-patterns", ["api", "backend", "api-designer"]),
-  skill("api-documentation-generator", ["openapi", "api", "docs"]),
-  skill("graphql", ["graphql", "api", "backend"]),
-
-  // Databases, backends as a service, auth
-  skill("database-design", ["database-expert", "postgres", "data-architect"]),
-  skill("prisma-expert", ["prisma", "database-expert", "typescript"]),
-  skill("neon-postgres", ["neon", "postgres"]),
-  skill("nextjs-supabase-auth", ["supabase", "next", "auth"]),
-  skill("firebase", ["firebase", "auth", "backend"]),
-  skill("clerk-auth", ["clerk", "auth"]),
-
-  // Testing and code quality
-  skill("testing-patterns", ["jest", "testing", "unit-tests"]),
-  skill("test-driven-development", ["testing", "unit-tests", "qa-engineer"]),
-  skill("test-fixing", ["testing", "qa-engineer"]),
-  skill("systematic-debugging", ["testing", "qa-engineer"]),
-  skill("verification-before-completion", ["testing", "qa-engineer"]),
-  skill("playwright-skill", ["playwright", "e2e", "testing"]),
-  skill("webapp-testing", ["playwright", "e2e", "testing", "python"]),
-  skill("browser-automation", ["e2e", "testing"]),
-  skill("clean-code", ["lint", "full-stack"]),
-  skill("code-review-checklist", ["git", "docs"]),
-
-  // Delivery and infrastructure
-  skill("github-workflow-automation", ["github-actions", "ci", "cd"]),
-  skill("docker-expert", ["docker", "devops-engineer"]),
-  skill("deployment-procedures", ["cd", "devops-engineer"]),
-  skill("vercel-deployment", ["vercel", "next", "cd"]),
-  skill("aws-serverless", ["aws", "serverless", "lambda"]),
-  skill("azure-functions", ["azure", "serverless"]),
-  skill("gcp-cloud-run", ["gcp", "serverless", "docker"]),
-  skill("git-pushing", ["git"]),
-  skill("using-git-worktrees", ["git"]),
-  skill("finishing-a-development-branch", ["git"]),
-
-  // Security and performance
-  skill("vulnerability-scanner", ["security", "compliance"]),
-  skill("api-security-best-practices", ["security", "api", "auth"]),
-  skill("performance-profiling", ["performance"]),
-  skill("web-performance-optimization", ["performance", "frontend"]),
-
-  // AI and agents
-  skill("llm-app-patterns", ["llm", "ai"]),
-  skill("prompt-engineering", ["llm", "ai"]),
-  skill("prompt-caching", ["llm", "ai"]),
-  skill("rag-engineer", ["rag", "vector-db", "ai", "llm"]),
-  skill("rag-implementation", ["rag", "vector-db", "ai", "llm"]),
-  skill("langgraph", ["langchain", "agents", "ai"]),
-  skill("agent-tool-builder", ["agents", "ai", "llm"]),
-  skill("agent-evaluation", ["agents", "ai", "llm"]),
-  skill("mcp-builder", ["mcp", "agents", "ai"]),
-
-  // Products and content
-  skill("stripe-integration", ["stripe", "ecommerce", "backend"]),
-  skill("shopify-development", ["shopify", "ecommerce"]),
-  skill("algolia-search", ["algolia", "search"]),
-  skill("documentation-templates", ["docs", "markdown", "technical-writer"]),
-  skill("seo-fundamentals", ["seo", "marketing"]),
-  skill("seo-audit", ["seo", "marketing"]),
-  skill("schema-markup", ["seo"]),
-  skill("game-development", ["game-dev"]),
+export const SKILLS_CATALOG: SkillCatalogEntry[] = [
+  {
+    when: ["npm:next"],
+    repo: "vercel-labs/agent-skills",
+    ref: "18e8440f8e9eebe072fe1617bf19af957e942a97",
+    path: "skills/react-best-practices",
+    skill: "vercel-react-best-practices",
+  },
+  {
+    when: ["npm:@angular/core"],
+    repo: "angular/angular",
+    ref: "cc84d0dcd204001988a4ff0214d71c4066f46199",
+    path: "skills/dev-skills/angular-developer",
+    skill: "angular-developer",
+  },
+  {
+    when: ["npm:@prisma/client"],
+    repo: "prisma/skills",
+    ref: "f55a9ed43bdd62cb51b6037c61618c8885151404",
+    path: "prisma-client-api",
+    skill: "prisma-client-api",
+  },
+  {
+    when: ["npm:stripe", "npm:@stripe/*", "py:stripe"],
+    repo: "stripe/ai",
+    ref: "335fe82ee80360ef58431ed621446dcc5ecad105",
+    path: "skills/stripe-best-practices",
+    skill: "stripe-best-practices",
+  },
+  {
+    when: ["npm:@supabase/*", "py:supabase", "file:supabase/config.toml"],
+    repo: "supabase/agent-skills",
+    ref: "c9be0e931b7930f7d02126d04774d904c381e7d7",
+    path: "skills/supabase",
+    skill: "supabase",
+  },
+  {
+    when: ["npm:@playwright/test"],
+    repo: "microsoft/playwright-cli",
+    ref: "030f1f2d2e9462631507ec8a4957d79d5f9ae5c5",
+    path: "skills/playwright-cli",
+    skill: "playwright-cli",
+  },
+  {
+    when: ["npm:wrangler", "file:wrangler.{toml,json,jsonc}"],
+    repo: "cloudflare/skills",
+    ref: "632f781b4a1f889050af7dbf70e83375135ba1ad",
+    path: "skills/wrangler",
+    skill: "wrangler",
+  },
+  {
+    when: ["py:fastapi"],
+    repo: "fastapi/fastapi",
+    ref: "0a3e1fb457630be2825290c25cb681d915560c32",
+    path: "fastapi/.agents/skills/fastapi",
+    skill: "fastapi",
+  },
+  {
+    when: ["dart:flutter"],
+    repo: "flutter/agent-plugins",
+    ref: "4525385100af3536abbe04230bcf2fea265ae56d",
+    path: "skills/flutter-apply-architecture-best-practices",
+    skill: "flutter-apply-architecture-best-practices",
+  },
+  {
+    when: ["file:databricks.yml", "py:databricks-sdk", "py:databricks-connect", "npm:@databricks/appkit"],
+    repo: "databricks/databricks-agent-skills",
+    ref: "19aed08cae5e66dccb96082384ccd0ea3bf200c3",
+    path: "skills/databricks-core",
+    skill: "databricks-core",
+  },
+  {
+    when: ["npm:@databricks/appkit"],
+    repo: "databricks/databricks-agent-skills",
+    ref: "19aed08cae5e66dccb96082384ccd0ea3bf200c3",
+    path: "skills/databricks-apps",
+    skill: "databricks-apps",
+  },
+  {
+    when: ["file:app.yaml + py:databricks-*"],
+    repo: "databricks/databricks-agent-skills",
+    ref: "19aed08cae5e66dccb96082384ccd0ea3bf200c3",
+    path: "skills/databricks-apps-python",
+    skill: "databricks-apps-python",
+  },
+  {
+    when: ["file:*.tf", "file:{terraform,infra,infrastructure}/**/*.tf"],
+    repo: "hashicorp/agent-skills",
+    ref: "5e30fa5c867ba6777c37e4206babfd08049c396f",
+    path: "plugins/terraform/skills/terraform-style-guide",
+    skill: "terraform-style-guide",
+  },
 ];
-
-/**
- * Get all skills from the catalog
- */
-export function getSkillsCatalog(): SkillCatalogEntry[] {
-  return SKILLS_CATALOG_SEED;
-}
-
-/**
- * Find a skill by ID
- */
-export function findSkillById(id: string): SkillCatalogEntry | undefined {
-  return SKILLS_CATALOG_SEED.find((s) => s.id === id);
-}
-
-/**
- * Find skills by tag
- */
-export function findSkillsByTag(tag: Tag): SkillCatalogEntry[] {
-  return SKILLS_CATALOG_SEED.filter((s) => s.tags.includes(tag));
-}
-
-/**
- * Find skills by repo
- */
-export function findSkillsByRepo(repo: string): SkillCatalogEntry[] {
-  return SKILLS_CATALOG_SEED.filter((s) => s.repo === repo);
-}

@@ -9,16 +9,14 @@ description: "Preview what agents-init would change, without writing anything"
 2. Run the preview:
 
    ```bash
-   npx -y agents-init@latest --dry-run $ARGUMENTS
+   npx -y agents-init@2 --dry-run $ARGUMENTS
    ```
 
-   It writes no files. If the `claude` CLI is on PATH, it makes one short call to
-   detect technologies; `--no-claude` skips that.
+   It writes no files.
 
 3. Summarize the output:
    - files it would create or update, and existing files it would keep
-   - every MCP server with its URL or package
-   - the subagents and skills it would install
+   - every MCP server and skill, with the reason and the link that the output gives
 
 4. Do not apply anything. If the user is happy with the preview, point them to
    `/agents-init:run`.

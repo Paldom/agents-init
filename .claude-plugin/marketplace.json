@@ -7,7 +7,7 @@
     {
       "name": "agents-init",
       "source": "./",
-      "description": "Set up a repository for AI coding agents: AGENTS.md, CLAUDE.md, MCP servers, subagents and skills. Preview first, then apply.",
+      "description": "Set up a repository for AI coding agents: AGENTS.md, CLAUDE.md, MCP servers and vendor skills. Preview first, then apply.",
       "repository": "https://github.com/Paldom/agents-init",
       "license": "MIT",
       "keywords": [

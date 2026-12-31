@@ -13,7 +13,6 @@
  */
 
 import { execSync } from "node:child_process";
-import { existsSync } from "node:fs";
 
 // Files/directories that MUST be included
 const REQUIRED = ["package.json", "dist/cli.js", "dist/index.js", "LICENSE", "README.md"];

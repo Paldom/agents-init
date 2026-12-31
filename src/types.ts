@@ -1,246 +1,58 @@
-import type { Tag } from "./tags.js";
-
 /**
- * CLI configuration options
+ * What has to be true for a catalog entry to be suggested.
+ *
+ * `npm:stripe`, `py:fastapi`, `dart:flutter`: a dependency of the repository.
+ * A `*` at the end matches any ending, as in `npm:@sentry/*`.
+ * `file:netlify.toml`: a file, as a glob relative to the root or a workspace.
+ * `a + b`: both.
  */
-export interface CliOptions {
-  /** Target directory (defaults to cwd) */
-  root: string;
-  /** Skip calling claude -p, use deterministic templates only */
-  noClaude: boolean;
-  /** Skip AGENTS.md generation */
-  noAgentsMd: boolean;
-  /** Skip skills installation */
-  noSkills: boolean;
-  /** Skip MCP configuration */
-  noMcp: boolean;
-  /** Skip subagent installation */
-  noSubagents: boolean;
-  /** Overwrite existing files */
-  force: boolean;
-  /** Preview changes without writing anything */
-  dryRun: boolean;
-  /** Path to custom catalog file */
-  catalog?: string;
-  /** Allow skills CLI telemetry (default off) */
-  telemetry: boolean;
-  /** Verbose logging */
-  verbose: boolean;
-  /** Non-interactive mode */
-  noInteractive: boolean;
+export type Rule = string;
+
+interface CatalogEntry {
+  /** One matching rule is enough. */
+  when: Rule[];
 }
 
-/**
- * Result of repo analysis - information extracted from project files
- */
-export interface RepoProfile {
-  /** Detected package managers */
-  packageManagers: ("npm" | "yarn" | "pnpm" | "bun")[];
-  /** Detected programming languages */
-  languages: string[];
-  /** Dependencies from package.json or similar */
-  dependencies: string[];
-  /** Dev dependencies */
-  devDependencies: string[];
-  /** Config files found */
-  configFiles: string[];
-  /** Framework indicators */
-  frameworkHints: string[];
-  /** Database/ORM indicators */
-  databaseHints: string[];
-  /** Platform/hosting indicators */
-  platformHints: string[];
-  /** CI/CD configuration detected */
-  cicdHints: string[];
-  /** Testing framework indicators */
-  testingHints: string[];
-  /** Directory structure info */
-  directoryStructure: {
-    hasMonorepo: boolean;
-    hasSrc: boolean;
-    hasApps: boolean;
-    hasPackages: boolean;
-  };
-  /** Raw file listing (filtered by .gitignore) */
-  files: string[];
-  /** Existing CLAUDE.md or AGENTS.md content */
-  existingDocs?: string;
-  /** Existing .mcp.json content */
-  existingMcpConfig?: McpConfig;
-}
-
-/**
- * Tag with confidence score from Claude
- */
-export interface TagWithConfidence {
-  tag: Tag;
-  confidence: number;
-}
-
-/**
- * Result of Claude tagging
- */
-export interface TaggingResult {
-  /** All applicable tags with confidence */
-  tags: TagWithConfidence[];
-  /** Most important/primary tags */
-  primary: Tag[];
-  /** Recommended role tags */
-  roles: Tag[];
-}
-
-/**
- * Skill catalog entry
- */
-export interface SkillCatalogEntry {
-  /** Stable internal ID */
-  id: string;
-  /** GitHub repo in owner/name form */
+export interface SkillCatalogEntry extends CatalogEntry {
+  /** GitHub repository of the vendor, as owner/name */
   repo: string;
-  /** The skill name to pass to `npx add-skill <repo> --skill "<skill>" -a claude-code -y` */
+  /** Commit the skill is installed from */
+  ref: string;
+  /** Folder of the skill in that repository */
+  path: string;
+  /** Name in the front matter of SKILL.md */
   skill: string;
-  /** Tags from allowlist */
-  tags: Tag[];
-  /** Optional notes */
-  notes?: string;
 }
 
-/**
- * MCP server catalog entry
- */
-export interface McpCatalogEntry {
-  /** Unique key for this MCP server */
+export interface McpCatalogEntry extends CatalogEntry {
   key: string;
-  /** Registry search term to resolve server */
-  registrySearch: string;
-  /** Tags from allowlist */
-  tags: Tag[];
-  /** Required environment variables */
-  requiredEnv?: string[];
-  /** Optional notes */
-  notes?: string;
+  /** Exactly what is written to .mcp.json. Packages carry a pinned version. */
+  server: McpServerConfig;
+  /** Vendor page that documents this server */
+  docs: string;
+  /** One-line description */
+  notes: string;
 }
 
-/**
- * Subagent catalog entry
- */
-export interface SubagentCatalogEntry {
-  /** Agent name (used as filename) */
-  name: string;
-  /** Source information */
-  source: {
-    /** Installation type */
-    type: "plugin" | "github" | "inline";
-    /** Plugin name if type is plugin */
-    pluginName?: string;
-    /** GitHub repo if type is github */
-    repo?: string;
-    /** Path in repo if type is github */
-    path?: string;
-    /** Inline markdown content if type is inline */
-    content?: string;
-  };
-  /** Tags from allowlist */
-  tags: Tag[];
-  /** Optional description */
-  description?: string;
-}
-
-/**
- * Combined catalog structure
- */
-export interface Catalog {
-  skills: SkillCatalogEntry[];
-  mcp: McpCatalogEntry[];
-  subagents: SubagentCatalogEntry[];
-}
-
-/**
- * Selection result with scores
- */
-export interface SelectionResult<T> {
+/** A catalog entry, and what in the repository asked for it */
+export interface Match<T> {
   entry: T;
-  score: number;
-  matchedTags: Tag[];
+  /** For example "stripe in package.json" */
+  because: string;
 }
 
-/**
- * Selected items from catalogs
- */
-export interface SelectedItems {
-  skills: SelectionResult<SkillCatalogEntry>[];
-  mcp: SelectionResult<McpCatalogEntry>[];
-  subagents: SelectionResult<SubagentCatalogEntry>[];
-}
+export type McpServerConfig =
+  | { command: string; args?: string[]; env?: Record<string, string> }
+  | { type: "http"; url: string; headers?: Record<string, string> };
 
-/**
- * MCP server configuration in .mcp.json
- */
-export interface McpServerConfig {
-  command: string;
-  args?: string[];
-  env?: Record<string, string>;
-}
-
-/**
- * .mcp.json file structure
- */
 export interface McpConfig {
   mcpServers?: Record<string, McpServerConfig>;
 }
 
-/**
- * MCP Registry API response for a server
- */
-export interface McpRegistryServer {
-  name: string;
-  description?: string;
-  repository?: string;
-  command?: string;
-  args?: string[];
-  env?: string[];
-}
-
-/**
- * Generation plan - what will be created/modified
- */
-export interface GenerationPlan {
-  /** Files to create */
-  filesToCreate: {
-    path: string;
-    content: string;
-    description: string;
-  }[];
-  /** Files to modify */
-  filesToModify: {
-    path: string;
-    diff: string;
-    description: string;
-  }[];
-  /** Commands to run */
-  commandsToRun: {
-    command: string;
-    description: string;
-  }[];
-  /** Selected skills */
-  skills: SelectionResult<SkillCatalogEntry>[];
-  /** Selected MCP servers */
-  mcp: SelectionResult<McpCatalogEntry>[];
-  /** Selected subagents */
-  subagents: SelectionResult<SubagentCatalogEntry>[];
-  /** Detected tags */
-  tags: TaggingResult;
-  /** Repo profile */
-  profile: RepoProfile;
-}
-
-/**
- * Debug/report output
- */
-export interface Report {
-  timestamp: string;
-  profile: RepoProfile;
-  tags: TaggingResult;
-  selections: SelectedItems;
-  plan: GenerationPlan;
+/** One thing a run does, or would do in a dry run */
+export interface Change {
+  action: "create" | "update" | "replace" | "keep" | "install" | "fail";
+  /** Path relative to the repository root */
+  target: string;
+  note?: string;
 }

@@ -1,272 +1,86 @@
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  McpConfig,
-  McpServerConfig,
-  McpCatalogEntry,
-  SelectionResult,
-} from "../types.js";
-import { safeWriteFile, parseJsonSafe, deepMerge, backupFile } from "../utils.js";
-import { resolveMcpServer } from "../registry/mcp.js";
+import { isDeepStrictEqual } from "node:util";
+import type { Change, Match, McpCatalogEntry, McpConfig, McpServerConfig } from "../types.js";
+import { readFileIfExists, safeWriteFile } from "../utils.js";
 
-/**
- * Options for MCP config generation
- */
-export interface McpGeneratorOptions {
-  /** Root directory */
+export interface McpOptions {
   root: string;
-  /** Selected MCP servers */
-  selections: SelectionResult<McpCatalogEntry>[];
-  /** Force overwrite */
+  mcp: Match<McpCatalogEntry>[];
+  /** Replace servers that are already configured under the same name */
   force: boolean;
-  /** Dry run mode */
   dryRun: boolean;
-  /** Verbose logging */
-  verbose?: boolean;
 }
 
-/**
- * Result of MCP config generation
- */
-export interface McpGeneratorResult {
-  mcpJsonPath: string;
-  mcpConfig: McpConfig;
-  addedServers: string[];
-  skippedServers: string[];
-  backupPath?: string;
-}
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-/**
- * Generate or update .mcp.json configuration
- */
-export async function generateMcpConfig(
-  options: McpGeneratorOptions
-): Promise<McpGeneratorResult> {
-  const { root, selections, force, dryRun, verbose = false } = options;
-
-  const log = verbose ? console.log.bind(console) : () => {};
-
-  const mcpJsonPath = join(root, ".mcp.json");
-  let backupPath: string | undefined;
-
-  // Read existing config
-  let existingConfig: McpConfig = { mcpServers: {} };
-  if (existsSync(mcpJsonPath)) {
-    try {
-      const content = readFileSync(mcpJsonPath, "utf-8");
-      existingConfig = parseJsonSafe<McpConfig>(content) || { mcpServers: {} };
-    } catch {
-      // Start fresh if can't parse
-    }
-  }
-
-  const addedServers: string[] = [];
-  const skippedServers: string[] = [];
-
-  // Build new server configs
-  const newServers: Record<string, McpServerConfig> = {};
-
-  for (const selection of selections) {
-    const entry = selection.entry;
-    const key = entry.key;
-
-    // Skip if already configured
-    if (existingConfig.mcpServers?.[key] && !force) {
-      log(`Skipping ${key} - already configured`);
-      skippedServers.push(key);
-      continue;
-    }
-
-    // Resolve server from registry
-    log(`Resolving MCP server: ${key}...`);
-    const serverConfig = await resolveMcpServer(entry, verbose);
-
-    if (serverConfig) {
-      newServers[key] = serverConfig;
-      addedServers.push(key);
-      log(`Added ${key}`);
-    } else {
-      // Use a fallback config with placeholder
-      newServers[key] = buildFallbackConfig(entry);
-      addedServers.push(key);
-      log(`Added ${key} (using fallback config)`);
-    }
-  }
-
-  // Merge configs
-  const mcpConfig: McpConfig = {
-    mcpServers: {
-      ...existingConfig.mcpServers,
-      ...newServers,
-    },
-  };
-
-  if (!dryRun) {
-    // Backup existing if needed
-    if (existsSync(mcpJsonPath) && !force) {
-      backupPath = backupFile(mcpJsonPath) || undefined;
-    }
-
-    // Write config
-    const content = JSON.stringify(mcpConfig, null, 2) + "\n";
-    safeWriteFile(mcpJsonPath, content);
-    log(`Wrote ${mcpJsonPath}`);
-  }
-
-  return {
-    mcpJsonPath,
-    mcpConfig,
-    addedServers,
-    skippedServers,
-    backupPath,
-  };
-}
-
-/**
- * Build a fallback config for an MCP server when registry resolution fails
- */
-function buildFallbackConfig(entry: McpCatalogEntry): McpServerConfig {
-  // Build env object with placeholders
-  const env: Record<string, string> = {};
-  for (const envVar of entry.requiredEnv || []) {
-    env[envVar] = `\${${envVar}}`;
-  }
-
-  // Common server patterns
-  const serverPatterns: Record<string, { command: string; args?: string[] }> = {
-    github: {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-github"],
-    },
-    postgres: {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-postgres"],
-    },
-    sqlite: {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-sqlite"],
-    },
-    filesystem: {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-filesystem"],
-    },
-    playwright: {
-      command: "npx",
-      args: ["-y", "@playwright/mcp"],
-    },
-    puppeteer: {
-      command: "npx",
-      args: ["-y", "@anthropic/mcp-server-puppeteer"],
-    },
-    slack: {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-slack"],
-    },
-    sentry: {
-      command: "npx",
-      args: ["-y", "@sentry/mcp-server"],
-    },
-    supabase: {
-      command: "npx",
-      args: ["-y", "@supabase/mcp-server"],
-    },
-    firebase: {
-      command: "npx",
-      args: ["-y", "@anthropic/mcp-server-firebase"],
-    },
-    stripe: {
-      command: "npx",
-      args: ["-y", "@stripe/mcp-server"],
-    },
-    notion: {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-notion"],
-    },
-    linear: {
-      command: "npx",
-      args: ["-y", "@linear/mcp-server"],
-    },
-    vercel: {
-      command: "npx",
-      args: ["-y", "@vercel/mcp-server"],
-    },
-    cloudflare: {
-      command: "npx",
-      args: ["-y", "@cloudflare/mcp-server"],
-    },
-    aws: {
-      command: "npx",
-      args: ["-y", "@aws/mcp-server"],
-    },
-    docker: {
-      command: "npx",
-      args: ["-y", "@docker/mcp-server"],
-    },
-  };
-
-  const pattern = serverPatterns[entry.key];
-  if (pattern) {
-    return {
-      command: pattern.command,
-      args: pattern.args,
-      ...(Object.keys(env).length > 0 && { env }),
-    };
-  }
-
-  // Generic fallback
-  return {
-    command: "npx",
-    args: ["-y", `@modelcontextprotocol/server-${entry.key}`],
-    ...(Object.keys(env).length > 0 && { env }),
-  };
-}
-
-/**
- * Get list of currently configured MCP servers
- */
-export function getConfiguredMcpServers(root: string): string[] {
-  const mcpJsonPath = join(root, ".mcp.json");
-  if (!existsSync(mcpJsonPath)) {
-    return [];
-  }
-
+function parse(text: string): McpConfig | null {
   try {
-    const content = readFileSync(mcpJsonPath, "utf-8");
-    const config = parseJsonSafe<McpConfig>(content);
-    return Object.keys(config?.mcpServers || {});
+    const config: unknown = JSON.parse(text);
+    return isObject(config) && isObject(config.mcpServers ?? {}) ? (config as McpConfig) : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
 /**
- * Validate an MCP config file
+ * Add the selected servers to .mcp.json.
+ *
+ * Servers and top-level keys that are already there are kept. A file that
+ * cannot be parsed is reported and left alone.
  */
-export function validateMcpConfig(config: McpConfig): {
-  valid: boolean;
-  errors: string[];
-} {
-  const errors: string[] = [];
+export function generateMcpConfig(options: McpOptions): { config: McpConfig; changes: Change[] } {
+  const { root, mcp, force, dryRun } = options;
+  const target = ".mcp.json";
+  const path = join(root, target);
 
-  if (!config.mcpServers) {
-    errors.push("Missing mcpServers object");
-    return { valid: false, errors };
+  const text = readFileIfExists(path);
+  const existing = text === null ? {} : parse(text);
+  if (existing === null) {
+    return { config: {}, changes: [{ action: "fail", target, note: "not valid JSON, left unchanged" }] };
   }
 
-  for (const [key, server] of Object.entries(config.mcpServers)) {
-    if (!server.command) {
-      errors.push(`Server "${key}" is missing required "command" field`);
-    }
-    if (typeof server.command !== "string") {
-      errors.push(`Server "${key}" command must be a string`);
-    }
-    if (server.args && !Array.isArray(server.args)) {
-      errors.push(`Server "${key}" args must be an array`);
-    }
-    if (server.env && typeof server.env !== "object") {
-      errors.push(`Server "${key}" env must be an object`);
-    }
+  const current = existing.mcpServers ?? {};
+  const added: Record<string, McpServerConfig> = {};
+  const kept: string[] = [];
+  const different: string[] = [];
+  for (const { entry } of mcp) {
+    if (!Object.hasOwn(current, entry.key) || force) added[entry.key] = entry.server;
+    else if (isDeepStrictEqual(current[entry.key], entry.server)) kept.push(entry.key);
+    else different.push(entry.key);
   }
 
-  return { valid: errors.length === 0, errors };
+  const config: McpConfig = { ...existing, mcpServers: { ...current, ...added } };
+  const names = Object.keys(added);
+  const changes: Change[] = [];
+  if (names.length > 0) {
+    // Adding keys loses nothing, so only a replacement needs a backup
+    const replaces = names.some((name) => Object.hasOwn(current, name));
+    if (!dryRun) safeWriteFile(path, JSON.stringify(config, null, 2) + "\n", { backup: replaces });
+    changes.push({
+      action: replaces ? "replace" : text === null ? "create" : "update",
+      target,
+      note: names.join(", "),
+    });
+  }
+  if (kept.length > 0) {
+    changes.push({ action: "keep", target, note: `already configured: ${kept.join(", ")}` });
+  }
+  if (different.length > 0) {
+    changes.push({
+      action: "keep",
+      target,
+      note: `your own settings, not the ones above: ${different.join(", ")}. If version 1.x wrote them, replace them with --force`,
+    });
+  }
+  return { config, changes };
+}
+
+/**
+ * Names of the environment variables a config refers to as ${NAME} or
+ * ${NAME:-default}. Literal values are never returned.
+ */
+export function referencedEnvVars(config: unknown): string[] {
+  const names = JSON.stringify(config ?? {}).matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}/g);
+  return [...new Set([...names].map((match) => match[1]))].sort();
 }

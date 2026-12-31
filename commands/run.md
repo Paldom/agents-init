@@ -1,50 +1,43 @@
 ---
-description: "Run agents-init to scaffold AI configuration"
+description: "Set up this repository for AI coding agents with agents-init"
+disable-model-invocation: true
 ---
 
 # Run agents-init
 
-Execute agents-init to generate AI-ready configuration for this repository.
+1. Go to the repository root (`git rev-parse --show-toplevel`, or the current directory)
+   and run `git status --short`. If there are uncommitted changes, tell the user that
+   the new files will mix with them.
 
-## Steps
+2. Run a preview with the same options, show it, and wait for a clear yes. Do this also when
+   there was a preview before, because the options can differ:
 
-1. **Recommend dry-run first:**
-   - If the user hasn't run `/agents-init:analyze` recently, suggest running it first to preview changes
-   - If user explicitly asked to run, proceed with applying changes
-
-2. **Determine repository root** using `git rev-parse --show-toplevel` (fallback to current directory)
-
-3. **Show pre-execution status:**
-   - Run `git status --porcelain` to show current state
-
-4. **Execute agents-init:**
    ```bash
-   npx -y agents-init@latest --no-interactive $ARGUMENTS
+   npx -y agents-init@2 --dry-run $ARGUMENTS
    ```
-   - If user includes `--dry-run` in `$ARGUMENTS`, respect it but note it won't apply changes
 
-5. **Show post-execution status:**
-   - Run `git status --porcelain` to show what changed
-   - List generated artifacts that exist:
-     - `AGENTS.md`
-     - `CLAUDE.md`
-     - `.mcp.json`
-     - `.env.example.mcp`
-     - `.claude/commands/agents-init.md`
-     - `.claude/agents/*.md`
+3. Apply. Installing skills can take a few minutes, so allow a 10 minute timeout:
 
-6. **Recommend next steps:**
-   - Review the generated files and diffs
-   - Copy `.env.example.mcp` to `.env` and add API keys if needed
-   - Run any project tests to verify nothing broke
-   - Commit the changes when satisfied
+   ```bash
+   npx -y agents-init@2 --no-interactive $ARGUMENTS
+   ```
+
+4. Run `git status --short` again and report:
+   - what was created, updated and kept
+   - every line marked `fail`, with its reason
+
+5. Tell the user what is left for them:
+   - read the diff before committing; skills are third-party instructions
+   - export the variables named in `.env.example.mcp` in the shell that starts Claude Code,
+     which does not read `.env`
+   - restart Claude Code, approve the MCP servers they want, and sign in with `/mcp`
 
 ## Options
 
-| Flag | Description |
-|------|-------------|
-| `--force` | Overwrite existing files (backups created by default) |
-| `--no-skills` | Skip skills installation |
-| `--no-mcp` | Skip MCP configuration |
-| `--no-subagents` | Skip subagent installation |
-| `--verbose` | Show detailed output |
+| Flag | Effect |
+|------|--------|
+| `--no-agents-md` | Leave out AGENTS.md and CLAUDE.md |
+| `--no-mcp` | Leave out `.mcp.json` |
+| `--no-skills` | Leave out skills |
+| `--claude` | Let the Claude CLI write AGENTS.md instead of using a template |
+| `--force` | Back up and replace files that already exist. Only when the user asks for it |

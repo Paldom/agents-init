@@ -6,7 +6,7 @@ Thank you for your interest in contributing to agents-init! This document provid
 
 ### Prerequisites
 
-- Node.js 18 or higher
+- Node.js 22.20 or higher
 - npm (comes with Node.js)
 - Git
 
@@ -37,82 +37,49 @@ npm run lint        # Run ESLint
 npm run lint:fix    # Fix ESLint issues
 npm run test        # Run tests
 npm run test:watch  # Run tests in watch mode
-npm run catalog:lint # Validate catalog entries
+npm run catalog:live # Check catalog entries against npm, Docker Hub, GitHub and the MCP endpoints
 ```
 
 ## Project Structure
 
 ```
 src/
-├── analyzer/       # Repository analysis (file scanning, dependency detection)
-├── catalog/        # Seed catalogs for skills, MCP servers, subagents
-├── generators/     # File generation (AGENTS.md, .mcp.json, etc.)
-├── registry/       # MCP registry integration
-├── selector/       # Tag-based selection algorithm
-├── tagger/         # Tag detection (deterministic + Claude)
+├── catalog/        # MCP servers and skills, each with the rules that suggest it
+├── generators/     # AGENTS.md, .mcp.json, .env.example.mcp, skills
+├── repo.ts         # Reads the manifests and matches them with the catalog
+├── plan.ts         # Works out the changes and applies them (dry runs share this code)
 ├── cli.ts          # CLI entry point
 ├── index.ts        # Programmatic API
-├── tags.ts         # Tag vocabulary
 ├── types.ts        # TypeScript interfaces
-└── utils.ts        # Utility functions
+└── utils.ts        # File and process helpers
 ```
-
-## Tag System
-
-The project uses a **tag-first approach** where everything is selected based on tags from a canonical vocabulary.
-
-### Tag Vocabulary
-
-All valid tags are defined in `src/tags.ts`. The vocabulary includes:
-
-- Languages (typescript, python, go, etc.)
-- Frameworks (next, react, django, etc.)
-- Databases (postgres, mongodb, redis, etc.)
-- Platforms (vercel, cloudflare, aws, etc.)
-- Roles (frontend-developer, backend-developer, etc.)
-
-### Adding New Tags
-
-1. Add the tag to the `TAGS` array in `src/tags.ts`
-2. Add it to the appropriate category in `TAG_CATEGORIES`
-3. Run `npm run catalog:lint` to validate
 
 ## Catalogs
 
-### Seed Catalogs
+The catalogs decide what gets installed into other people's repositories, so an entry needs evidence:
 
-The project includes curated seed catalogs for:
+- **MCP servers** (`src/catalog/mcp.ts`): the vendor's own documentation page, and a hosted `https://` endpoint or a package with an exact version. Use the read-only mode if the vendor documents one. Never write a secret, only `${NAME}`.
+- **Skills** (`src/catalog/skills.ts`): published by the vendor of the tool, pinned to a commit, and read by you at that commit.
 
-- **Skills** (`src/catalog/skills.ts`) - Claude Code skills packages
-- **MCP Servers** (`src/catalog/mcp.ts`) - Model Context Protocol servers
-- **Subagents** (`src/catalog/subagents.ts`) - Specialized AI assistants
-
-### Adding Catalog Entries
-
-Each entry must include:
-
-- Unique identifier (id/key/name)
-- Tags from the canonical vocabulary
-- Source information (repo, registry search, etc.)
-
-Example skill entry:
+### Rules
 
 ```typescript
 {
-  id: "my-skill",
-  repo: "owner/repo-skills",
-  tags: ["typescript", "react", "frontend"],
-  notes: "Description of the skill",
+  key: "sentry",
+  server: http("https://mcp.sentry.dev/mcp"),
+  docs: "https://mcp.sentry.dev/",
+  when: ["npm:@sentry/*", "py:sentry-sdk"],
+  notes: "Sentry issues, events and traces",
 }
 ```
 
-### Validating Catalogs
+One matching rule is enough. `npm:`, `py:` and `dart:` look for a dependency, `file:` for a file, and `a + b` asks for both. A rule has to prove that the repository uses the product. If a rule would match most repositories, or a project that only happens to have a package of that company, leave the entry out.
 
-Always run `npm run catalog:lint` after modifying catalogs. It validates:
+Add a sample to `test/match.test.ts` for every entry. A sample lists everything the tool suggests for it, so a rule that is too broad fails another sample.
 
-- All tags exist in the vocabulary
-- No duplicate identifiers
-- Required fields are present
+### Moving a Pin
+
+Read the upstream diff of the skill before you move `ref`, and try `SKILLS_CLI` with a real install before you raise it. Then run `npm run catalog:live`, which checks that packages, files, repositories and endpoints still exist.
 
 ## Code Guidelines
 
@@ -127,13 +94,13 @@ Always run `npm run catalog:lint` after modifying catalogs. It validates:
 
 - Use clear, actionable error messages
 - Don't expose sensitive information in errors
-- Use appropriate exit codes (0=success, 1=failure, 2=prerequisites, 3=claude)
+- Exit with 0 on success and 1 when any step failed
 
 ### File Operations
 
-- Use `safeWriteFile` for atomic writes
+- Use `writeOwned` for files this tool owns: it never replaces an existing file without `force`
+- Merge into files the user owns (`.mcp.json`, `CLAUDE.md`)
 - Always use LF line endings (handled automatically)
-- Exclude secret files from analysis
 
 ### Security
 
@@ -153,7 +120,7 @@ npm run test:coverage # With coverage
 
 ### Writing Tests
 
-- Place tests in `src/__tests__/` or alongside source files as `*.test.ts`
+- Place tests in `test/` as `*.test.ts`
 - Use descriptive test names
 - Mock external dependencies (filesystem, network, Claude CLI)
 
@@ -161,7 +128,7 @@ npm run test:coverage # With coverage
 
 ### Before Submitting
 
-1. Run all checks: `npm run build && npm test && npm run lint && npm run catalog:lint`
+1. Run all checks: `npm run build && npm test && npm run lint`
 2. Update documentation if needed
 3. Add tests for new functionality
 4. Follow commit message conventions

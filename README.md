@@ -162,7 +162,7 @@ Details and how to report a problem: [SECURITY.md](SECURITY.md).
 
 - Go, Rust, Java, PHP and Ruby projects get an AGENTS.md, but rarely a skill or server: the catalog has no vendor skill for them yet.
 - In a repository with several apps and no workspace, run it once per folder: `npx agents-init@latest backend`.
-- MCP servers and skills are set up for Claude Code. Other agents only use AGENTS.md.
+- MCP servers go into `.mcp.json` and skills into `.claude/skills/`. Agents that do not read these only use AGENTS.md.
 - Tested on Linux and macOS. Windows is not tested; use WSL.
 - If all you want is a CLAUDE.md, `/init` in Claude Code is enough.
 

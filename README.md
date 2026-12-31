@@ -1,5 +1,13 @@
 # agents-init
 
+> [!WARNING]
+> **Version 1.x is switched off.** It added MCP servers whose npm packages do not exist, and copied your `.mcp.json`, with every secret in it, to `.claude/agents-init.report.json`, even in a dry run. If you used it:
+>
+> 1. Delete `.claude/agents-init.report.json`. If it was committed or shared, replace the secrets that were in `.mcp.json`.
+> 2. Remove the servers you do not recognise from `.mcp.json`, above all `@modelcontextprotocol/server-*` and `@anthropic/*`.
+>
+> 1.0.3 only prints this notice. Version 2 is in [pull request 10](https://github.com/Paldom/agents-init/pull/10). The rest of this page describes 1.0.2.
+
 [![npm version](https://img.shields.io/npm/v/agents-init.svg)](https://www.npmjs.com/package/agents-init)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 

@@ -91,7 +91,12 @@ async function run(root: string | undefined, flags: CliFlags): Promise<void> {
     return;
   }
 
-  if (flags.interactive && process.stdin.isTTY && process.stdout.isTTY) {
+  if (flags.interactive) {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+      console.error("\nNothing was written, because there is no terminal to ask in. Use --no-interactive to apply.");
+      process.exitCode = 1;
+      return;
+    }
     if (!(await confirm("\nApply these changes? [y/N] "))) {
       console.log("Nothing was written.");
       return;

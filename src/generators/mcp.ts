@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { Change, Match, McpCatalogEntry, McpConfig, McpServerConfig } from "../types.js";
 import { readFileIfExists, safeWriteFile } from "../utils.js";
 
@@ -42,9 +43,11 @@ export function generateMcpConfig(options: McpOptions): { config: McpConfig; cha
   const current = existing.mcpServers ?? {};
   const added: Record<string, McpServerConfig> = {};
   const kept: string[] = [];
+  const different: string[] = [];
   for (const { entry } of mcp) {
-    if (Object.hasOwn(current, entry.key) && !force) kept.push(entry.key);
-    else added[entry.key] = entry.server;
+    if (!Object.hasOwn(current, entry.key) || force) added[entry.key] = entry.server;
+    else if (isDeepStrictEqual(current[entry.key], entry.server)) kept.push(entry.key);
+    else different.push(entry.key);
   }
 
   const config: McpConfig = { ...existing, mcpServers: { ...current, ...added } };
@@ -62,6 +65,13 @@ export function generateMcpConfig(options: McpOptions): { config: McpConfig; cha
   }
   if (kept.length > 0) {
     changes.push({ action: "keep", target, note: `already configured: ${kept.join(", ")}` });
+  }
+  if (different.length > 0) {
+    changes.push({
+      action: "keep",
+      target,
+      note: `your own settings, not the ones above: ${different.join(", ")}. If version 1.x wrote them, replace them with --force`,
+    });
   }
   return { config, changes };
 }

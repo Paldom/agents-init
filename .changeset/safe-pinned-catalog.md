@@ -21,8 +21,8 @@ Direct matching, skills from the vendor, and no more overwritten files
 
 - Existing files are kept. AGENTS.md is only replaced with `--force`, CLAUDE.md only gets an `@AGENTS.md` line, `.mcp.json` is merged, and a `.mcp.json` that cannot be parsed is left alone.
 - `--force` keeps a backup in `.agents-init-backup/`, which git ignores.
-- The command asks before it writes when it runs in a terminal. Use `--no-interactive` to skip the question.
-- It exits with 1 when a step failed.
+- The command asks before it writes. Without a terminal it writes nothing, unless you add `--no-interactive`.
+- It exits with 1 when a step fails, also in a dry run.
 - Subagents are gone, and so are the `/agents-init` and `/scaffold` commands it wrote into `.claude/commands/`. Files that are already installed stay. Old copies of `/agents-init` call the latest version with options that no longer exist, so delete them.
 - Claude is only called with the new option `--claude`, to write AGENTS.md. `--no-claude`, `--no-subagents`, `--verbose` and `--catalog` are gone.
 - Node.js 22.20 or newer is required.

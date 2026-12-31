@@ -29,18 +29,15 @@ export async function generateDocs(options: DocsOptions): Promise<Change[]> {
   const claudeMd = readFileIfExists(claudePath);
 
   const writes = force || !existsSync(agentsPath);
-  const written = claude && writes && !dryRun ? await askClaude(repo.root) : null;
+  const written = claude && writes && !dryRun ? await askClaude(repo.root) : template(repo);
 
   // Many repositories link one file to the other. Look before AGENTS.md is written.
   const sameFile =
     existsSync(agentsPath) && existsSync(claudePath) && realpathSync(agentsPath) === realpathSync(claudePath);
   const claudeIsLink = sameFile && lstatSync(claudePath).isSymbolicLink();
 
-  const action = writeOwned(agentsPath, written ?? template(repo), { force, dryRun });
-  const fellBack = claude && writes && !dryRun && written === null;
-  const changes: Change[] = [
-    { action, target: "AGENTS.md", ...(fellBack && { note: "Claude returned no document, this is the template" }) },
-  ];
+  const action = writeOwned(agentsPath, written, { force, dryRun });
+  const changes: Change[] = [{ action, target: "AGENTS.md" }];
 
   if (claudeMd === null) {
     if (!dryRun) safeWriteFile(claudePath, `${AGENTS_IMPORT}\n`);
@@ -65,12 +62,13 @@ SECTIONS, leaving out any that would be empty:
 
 Keep it short and specific. Leave out general advice that is true for any project. Output only the Markdown document, starting with "# AGENTS.md".`;
 
-/** The document Claude writes, or null when it returns something else */
-async function askClaude(root: string): Promise<string | null> {
-  // Read-only tools: the repository may hold text that is not to be trusted
-  const { stdout, exitCode } = await runCommand(
+/** The document Claude writes */
+async function askClaude(root: string): Promise<string> {
+  // The repository may hold text and settings that are not to be trusted, so
+  // Claude gets read-only tools, and does not load the hooks of the repository.
+  const { stdout, stderr, exitCode } = await runCommand(
     "claude",
-    ["-p", "--tools", "Read,Glob,Grep", "--output-format", "text", PROMPT],
+    ["-p", "--setting-sources", "user", "--tools", "Read,Glob,Grep", "--output-format", "text", PROMPT],
     { cwd: root, timeout: 5 * 60 * 1000 }
   );
   const content = stdout
@@ -79,7 +77,10 @@ async function askClaude(root: string): Promise<string | null> {
     .replace(/\n```$/, "")
     .trim();
   // A question or an apology is not a document
-  return exitCode === 0 && content.startsWith("#") ? `${content}\n` : null;
+  if (exitCode !== 0 || !content.startsWith("#")) {
+    throw new Error(`Claude returned no document (${(stderr || content || `exit code ${exitCode}`).trim().slice(0, 200)}). Without --claude you get a template.`);
+  }
+  return `${content}\n`;
 }
 
 function template(repo: Repo): string {

@@ -145,13 +145,13 @@ npx agents-init@latest [folder] [options]
 | `--force` | Back up and replace files that already exist |
 | `--telemetry` | Allow telemetry of the skills CLI, which is off by default |
 
-The question is only asked in a terminal. In a script or CI job the changes are applied directly. The exit code is 1 when a step failed.
+Without a terminal, for example in a CI job, nothing is written unless you add `--no-interactive`. The exit code is 1 when a step fails, also in a dry run.
 
 Without `--claude`, AGENTS.md comes from a template: correct, but short. It has the description and the commands that your manifests prove.
 
 ## Security and privacy
 
-- **Reads** the manifests named above, file names, and the files it extends. With `--claude`, Claude also reads your repository, with read-only tools.
+- **Reads** the manifests named above, file names, and the files it extends. With `--claude`, Claude also reads your repository, with read-only tools and without the repository's own Claude settings and hooks.
 - **Runs** no code from your repository.
 - **Checks its catalog.** `npm run catalog:live` looks up every package, file and endpoint each week.
 - **A pin is not an audit.** Skills are instructions that your agent follows with your permissions. The plan links each one, so read them first.
@@ -169,7 +169,7 @@ Details and how to report a problem: [SECURITY.md](SECURITY.md).
 ## Coming from 1.x
 
 - Delete `.claude/agents-init.report.json`. Even a dry run wrote your whole `.mcp.json` into it. If you committed or shared that file, replace the secrets in it.
-- Check `.mcp.json`. Most npm packages that 1.x added do not exist. Remove the ones you do not recognise, above all under `@modelcontextprotocol/server-*` and `@anthropic/*`.
+- Check `.mcp.json`. 2.0 keeps the servers that are there and says when their settings differ from the vendor's; `--force` replaces those, after a backup. Most npm packages that 1.x added do not exist. Remove the ones you do not recognise, above all under `@modelcontextprotocol/server-*` and `@anthropic/*`.
 - 2.0 no longer installs subagents or the `/agents-init` command. It leaves the old ones alone, so delete them from `.claude/agents/` and `.claude/commands/` if you do not use them.
 
 ## Use it from code

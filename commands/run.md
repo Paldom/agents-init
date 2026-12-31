@@ -9,7 +9,8 @@ disable-model-invocation: true
    and run `git status --short`. If there are uncommitted changes, tell the user that
    the new files will mix with them.
 
-2. If there was no preview in this conversation, run one, show it, and wait for a clear yes:
+2. Run a preview with the same options, show it, and wait for a clear yes. Do this also when
+   there was a preview before, because the options can differ:
 
    ```bash
    npx -y agents-init@2 --dry-run $ARGUMENTS

@@ -166,6 +166,8 @@ describe("files that already exist", () => {
     const changes = await init({ noSkills: true });
 
     expect(changes.filter((c) => c.action === "fail").map((c) => c.target)).toEqual(["AGENTS.md", ".mcp.json"]);
+    expect(changes[0].note).toContain("CLAUDE.md");
+    expect(existsSync(join(root, "AGENTS.md"))).toBe(false);
     chmodSync(join(root, ".mcp.json"), 0o600);
     chmodSync(join(root, "CLAUDE.md"), 0o600);
     expect(read(".mcp.json")).toBe(MCP_JSON);
@@ -184,6 +186,17 @@ describe("files that already exist", () => {
 });
 
 describe("secrets", () => {
+  it("stay in the file that a linked .mcp.json points to", async () => {
+    writeFileSync(join(bin, "shared.json"), MCP_JSON);
+    symlinkSync(join(bin, "shared.json"), join(root, ".mcp.json"));
+    repo({ "package.json": nodeApp({ dependencies: { mongodb: "6" } }) });
+
+    await init({ noSkills: true });
+
+    expect(lstatSync(join(root, ".mcp.json")).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(bin, "shared.json"), "utf-8")).toContain("mongodb-mcp-server");
+  });
+
   it("never leave .mcp.json, neither into a file nor into the plan", async () => {
     repo({
       "package.json": nodeApp({ dependencies: { mongodb: "6" } }),
@@ -254,11 +267,22 @@ describe("AGENTS.md", () => {
     expect(read("AGENTS.md")).not.toContain("npm");
   });
 
-  it("leaves out servers that are switched off", async () => {
+  it("lists only commands that work at the root", async () => {
+    repo({
+      "package.json": nodeApp({ workspaces: ["apps/*"] }),
+      "apps/web/package.json": "{}",
+      "apps/web/pnpm-lock.yaml": "",
+      "apps/web/Cargo.toml": "",
+      "apps/web/requirements.txt": "pytest\n",
+    });
+    await init();
+    expect(read("AGENTS.md")).toContain("```bash\nnpm install\nnpm run start\n```");
+  });
+
+  it("is all that is written when servers and skills are switched off", async () => {
     repo({ "package.json": nodeApp({ dependencies: { stripe: "18" } }) });
-    await init({ noSkills: true, noMcp: true });
-    expect(existsSync(join(root, ".mcp.json"))).toBe(false);
-    expect(read("AGENTS.md")).not.toContain("MCP");
+    const changes = await init({ noSkills: true, noMcp: true });
+    expect(changes.map((c) => c.target)).toEqual(["AGENTS.md", "CLAUDE.md"]);
   });
 });
 

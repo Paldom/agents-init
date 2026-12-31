@@ -14,8 +14,6 @@ const MAX_SKILLS = 5;
 export interface AgentsInitOptions {
   /** Target directory (defaults to cwd) */
   root?: string;
-  /** Report what would change without writing anything */
-  dryRun?: boolean;
   /** Let the Claude CLI write AGENTS.md, instead of the template */
   claude?: boolean;
   /** Skip AGENTS.md and CLAUDE.md */
@@ -84,7 +82,7 @@ export function applyPlan(plan: Plan): Promise<Change[]> {
 async function run({ root, options, repo, mcp, skills }: Plan, dryRun: boolean): Promise<Change[]> {
   const { force = false, claude = false, telemetry = false } = options;
   const steps: Record<string, () => Change[] | Promise<Change[]>> = {
-    "AGENTS.md": () => (options.noAgentsMd ? [] : generateDocs({ repo, mcp, claude, force, dryRun })),
+    "AGENTS.md": () => (options.noAgentsMd ? [] : generateDocs({ repo, claude, force, dryRun })),
     ".mcp.json": () => {
       if (mcp.length === 0) return [];
       const { config, changes } = generateMcpConfig({ root, mcp, force, dryRun });

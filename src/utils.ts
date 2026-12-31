@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 /** Backups live here. The folder ignores itself, so a backup is never committed. */
@@ -16,11 +16,13 @@ function backupFile(filePath: string): void {
 
 /**
  * Write a file in one step, so an interrupted run leaves the old version and
- * not half of the new one. The permissions of an existing file are kept.
+ * not half of the new one. The permissions of an existing file are kept, and a
+ * symbolic link stays a link: its target is written, so nothing is copied.
  */
-export function safeWriteFile(filePath: string, content: string, options: { backup?: boolean } = {}): void {
+export function safeWriteFile(path: string, content: string, options: { backup?: boolean } = {}): void {
+  const exists = existsSync(path);
+  const filePath = exists ? realpathSync(path) : path;
   mkdirSync(dirname(filePath), { recursive: true });
-  const exists = existsSync(filePath);
   if (exists && options.backup) backupFile(filePath);
 
   const tempPath = join(dirname(filePath), `.tmp.${randomBytes(8).toString("hex")}`);

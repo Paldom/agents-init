@@ -150,9 +150,10 @@ export function matchCatalog<T extends { when: Rule[] }>(catalog: T[], repo: Rep
   });
 }
 
-/** Commands that are certain to exist, by what the manifests show */
+/** Commands that are certain to work at the root, by what the manifests there show */
 export function knownCommands(repo: Repo): string[] {
-  const has = (rule: Rule) => reason(rule, repo) !== undefined;
+  const dependencies = new Map([...repo.dependencies].filter(([, path]) => !path.includes("/")));
+  const has = (rule: Rule) => reason(rule, { ...repo, folders: ["."], dependencies }) !== undefined;
   const commands: string[] = [];
   if (repo.scripts) {
     const lock = { "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "bun.lock": "bun", "bun.lockb": "bun" };

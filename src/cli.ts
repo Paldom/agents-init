@@ -86,6 +86,7 @@ async function run(root: string | undefined, flags: CliFlags): Promise<void> {
   printPlan(plan);
 
   if (flags.dryRun) {
+    if (plan.changes.some((c) => c.action === "fail")) process.exitCode = 1;
     console.log("\nDry run: nothing was written.");
     return;
   }

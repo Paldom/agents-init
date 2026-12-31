@@ -49,7 +49,7 @@ const SAMPLES: [name: string, files: Files, expected: string[]][] = [
   ["an app that stores files in S3", npm("@aws-sdk/client-s3", "@azure/identity"), []],
   ["a React Native app with a list from Shopify", npm("react-native", "@shopify/flash-list"), []],
   ["a tool that can connect to Databricks too", py("sqlalchemy", "databricks-sql-connector", "boto3"), []],
-  ["App Engine, which has an app.yaml too", { ...py("flask"), "app.yaml": "runtime: python314\n" }, []],
+  ["App Engine, which has an app.yaml too", { ...py("flask", "databricks-sql-connector"), "app.yaml": "runtime: python314\n" }, []],
 
   // Web
   ["Next.js", npm("next", "react", "tailwindcss"), ["skill:vercel-react-best-practices"]],
@@ -137,7 +137,7 @@ describe("suggestions", () => {
     suggest(npm("next", "@prisma/client", "stripe", "@supabase/ssr", "@playwright/test", "wrangler"));
     const plan = await createPlan({ root });
     expect(plan.skills).toHaveLength(5);
-    expect(plan.notes.join()).toContain("wrangler (cloudflare/skills)");
+    expect(plan.notes.join()).toContain("playwright-cli (microsoft/playwright-cli)");
   });
 });
 

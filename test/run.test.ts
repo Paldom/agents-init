@@ -308,7 +308,7 @@ describe("the Claude CLI", () => {
     stub("claude", `echo "# $*"`);
     repo({ "package.json": nodeApp() });
     await init({ claude: true });
-    expect(read("AGENTS.md")).toContain("--setting-sources user --tools Read,Glob,Grep");
+    expect(read("AGENTS.md")).toContain("--setting-sources user --strict-mcp-config --tools Read,Glob,Grep");
   });
 
   it("changes nothing when the answer is not a document", async () => {

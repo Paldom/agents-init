@@ -96,16 +96,16 @@ It reads `package.json`, `pyproject.toml`, `requirements*.txt` and `pubspec.yaml
 |----------------------|-------|------|
 | Next.js | `vercel-react-best-practices` | Vercel |
 | Angular | `angular-developer` | Angular |
-| Prisma Client | `prisma-client-api` | Prisma |
-| Stripe | `stripe-best-practices` | Stripe |
-| Supabase | `supabase` | Supabase |
-| Playwright Test | `playwright-cli` | Microsoft |
-| Cloudflare Workers | `wrangler` | Cloudflare |
 | FastAPI | `fastapi` | FastAPI |
 | Flutter | `flutter-apply-architecture-best-practices` | Flutter |
 | Databricks | `databricks-core` | Databricks |
 | Databricks Apps with AppKit | `databricks-apps` | Databricks |
 | Databricks Apps in Python | `databricks-apps-python` | Databricks |
+| Prisma Client | `prisma-client-api` | Prisma |
+| Supabase | `supabase` | Supabase |
+| Stripe | `stripe-best-practices` | Stripe |
+| Cloudflare Workers | `wrangler` | Cloudflare |
+| Playwright Test | `playwright-cli` | Microsoft |
 | Terraform | `terraform-style-guide` | HashiCorp |
 
 The [catalog](src/catalog/skills.ts) has the repository and commit of each one. The [skills CLI](https://skills.sh) installs them.
@@ -151,7 +151,7 @@ Without `--claude`, AGENTS.md comes from a template: correct, but short. It has 
 
 ## Security and privacy
 
-- **Reads** the manifests named above, file names, and the files it extends. With `--claude`, Claude also reads your repository, with read-only tools and without the repository's own Claude settings and hooks.
+- **Reads** the manifests named above, file names, and the files it extends. With `--claude`, Claude also reads your repository, with read-only tools and without the repository's own Claude settings and hooks, and without MCP servers.
 - **Runs** no code from your repository.
 - **Checks its catalog.** `npm run catalog:live` looks up every package, file and endpoint each week.
 - **A pin is not an audit.** Skills are instructions that your agent follows with your permissions. The plan links each one, so read them first.
@@ -179,7 +179,7 @@ import { applyPlan, createPlan } from "agents-init";
 
 const plan = await createPlan({ root: "/path/to/repo" }); // writes nothing
 console.log(plan.changes); // [{ action: "create", target: "AGENTS.md" }, ...]
-if (plan.mcp.length > 0) await applyPlan(plan);
+await applyPlan(plan); // writes
 ```
 
 ## Contributing

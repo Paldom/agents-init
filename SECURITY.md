@@ -47,7 +47,7 @@ If you discover a security vulnerability, please report it responsibly:
 
 - It reads `package.json`, `pnpm-workspace.yaml`, `pyproject.toml`, `requirements*.txt`, `pubspec.yaml` and the files it extends. For everything else it only looks at whether a file exists.
 - No code from the analyzed repository is executed.
-- The `claude` CLI is only called with `--claude`, to write AGENTS.md. It gets read-only tools and does not load the settings and hooks of the repository.
+- The `claude` CLI is only called with `--claude`, to write AGENTS.md. It gets read-only tools and does not load the settings and hooks of the repository, or any MCP server.
 - Commands are started without a shell and with a timeout.
 
 ### How it is published

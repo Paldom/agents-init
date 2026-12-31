@@ -65,10 +65,10 @@ Keep it short and specific. Leave out general advice that is true for any projec
 /** The document Claude writes */
 async function askClaude(root: string): Promise<string> {
   // The repository may hold text and settings that are not to be trusted, so
-  // Claude gets read-only tools, and does not load the hooks of the repository.
+  // Claude gets read-only tools, and loads neither its hooks nor any MCP server.
   const { stdout, stderr, exitCode } = await runCommand(
     "claude",
-    ["-p", "--setting-sources", "user", "--tools", "Read,Glob,Grep", "--output-format", "text", PROMPT],
+    ["-p", "--setting-sources", "user", "--strict-mcp-config", "--tools", "Read,Glob,Grep", "--output-format", "text", PROMPT],
     { cwd: root, timeout: 5 * 60 * 1000 }
   );
   const content = stdout

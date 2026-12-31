@@ -13,7 +13,7 @@ import type { McpCatalogEntry, McpServerConfig } from "../types.js";
  *   - rules in `when` that prove the repository uses the product. A server that
  *     would fit any repository, such as the one of GitHub, does not belong here
  *
- * `npm run catalog:live` checks every entry against npm, PyPI, Docker Hub and
+ * `npm run catalog:live` checks every entry against npm, Docker Hub and
  * the hosted endpoints. Where the vendor documents a read-only mode, use it.
  */
 const http = (url: string, headers?: Record<string, string>): McpServerConfig => ({
